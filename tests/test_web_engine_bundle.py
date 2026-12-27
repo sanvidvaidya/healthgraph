@@ -1,7 +1,11 @@
 """The website downloads frontend/public/engine/engine.zip and runs it in the
-browser. These tests fail if that zip is not a byte-for-byte copy of the
-healthgraph package in this repository, so the live site cannot quietly run
-older code than the tests check."""
+browser. These tests fail if that zip is not a copy of the healthgraph
+package in this repository, so the live site cannot quietly run older code
+than the tests check.
+
+Line endings are normalised to LF on both sides, exactly as the builder does
+it, so that a bundle built on Windows and one built on Linux are the same
+bundle and this check means the same thing on either."""
 
 import hashlib
 import json
@@ -15,7 +19,10 @@ ENGINE = ROOT / "frontend" / "public" / "engine"
 def _source_files():
     files = [p for p in (ROOT / "healthgraph").rglob("*.py") if "__pycache__" not in p.parts]
     files.append(ROOT / "healthgraph" / "data" / "synthetic_bundle.json")
-    return {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in sorted(files)}
+    return {
+        p.relative_to(ROOT).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
+        for p in sorted(files)
+    }
 
 
 def test_manifest_hashes_match_source():

@@ -9,6 +9,11 @@ The manifest records a SHA-256 for every file in the zip so the website can
 show, and ``tests/test_web_engine_bundle.py`` can check, that the browser
 runs the same code that is in this repository.
 
+Line endings are normalised to LF before hashing and zipping. Git hands a
+Windows checkout CRLF and a Linux one LF, so without this the same commit
+built on two machines produces two different bundles, and the check above
+fails on whichever machine did not build it.
+
     python scripts/build_web_engine.py
 """
 
@@ -29,6 +34,11 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def read_normalised(path: Path) -> bytes:
+    """The file's bytes with CRLF line endings rewritten as LF."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
 def bundle_files() -> list[Path]:
     files = [p for p in PACKAGE.rglob("*.py") if "__pycache__" not in p.parts]
     files.append(PACKAGE / "data" / "synthetic_bundle.json")
@@ -41,7 +51,7 @@ def build() -> dict:
     with zipfile.ZipFile(OUT_DIR / "engine.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
         for path in bundle_files():
             name = path.relative_to(ROOT).as_posix()
-            data = path.read_bytes()
+            data = read_normalised(path)
             info = zipfile.ZipInfo(name, FIXED_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             bundle.writestr(info, data)
