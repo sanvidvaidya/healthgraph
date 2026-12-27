@@ -76,6 +76,11 @@ export const api = {
   getBundleExport: () => get('/api/bundle/export'),
   importBundle: (bundle, mode = 'merge') => post(`/api/bundle/import?mode=${enc(mode)}`, bundle),
   resetBundle: () => post('/api/bundle/reset'),
+
+  // Measuring the engine over a generated cohort, and editing one record to
+  // watch every verdict recompute.
+  runBenchmark: (size = 250, seed = 20261227) => post('/api/benchmark/run', { size, seed }),
+  applyWhatIf: (body) => post('/api/whatif/apply', body),
   getCdsServices: () => get('/cds-services'),
   callCdsHook: (hook, patientId, data = {}) => post(`/cds-services/${enc(hook)}`, { context: { patientId, ...data } }),
   convertRosetta: (format, rawText) => post('/api/rosetta/convert', { format, rawText }),

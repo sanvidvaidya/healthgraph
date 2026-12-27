@@ -184,25 +184,50 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
     # -------------------------------------------------------------------------
     # Rule 3: Referential Integrity and Provenance Anomaly
     # -------------------------------------------------------------------------
+    # A benchmark over 250 generated patients showed this rule never firing:
+    # it only read MedicationRequest.requester, so a broken author reference on
+    # a lab result, a diagnosis or a visit was invisible. It now reads every
+    # place a practitioner is named.
+    encounters = repository.list_resources(resource_type="Encounter", patient_id=patient_id)
+    procedures = repository.list_resources(resource_type="Procedure", patient_id=patient_id)
+
+    authorship_sites = []
     for med in medications:
-        requester = med.get("requester", {})
-        ref = requester.get("reference", "")
-        if ref.startswith("Practitioner/"):
-            prac_id = ref.split("Practitioner/")[1]
-            target_prac = repository.get_resource("Practitioner", prac_id)
-            if not target_prac:
-                alerts.append({
-                    "id": f"CDS-INTEGRITY-MISSING-PRAC-{med.get('id')}",
-                    "severity": "CRITICAL",
-                    "category": "Data Conformance & Safety",
-                    "title": "Unresolved Prescribing Practitioner Reference",
-                    "summary": f"Medication order references missing provider {ref}. Clinical authorship cannot be authenticated.",
-                    "recommendation": "Reconcile practitioner registry identifier before transmitting clinical transfer bundle.",
-                    "guideline": "HL7 FHIR R4 US Core Implementation Guide (Author Attribution)",
-                    "target_resources": [
-                        {"resourceType": "MedicationRequest", "id": med.get("id"), "display": "Active Medication Order"}
-                    ]
-                })
+        authorship_sites.append((med, "MedicationRequest", "requester", "prescriber", [med.get("requester")]))
+    for obs in observations:
+        authorship_sites.append((obs, "Observation", "performer", "performing clinician", obs.get("performer") or []))
+    for cond in conditions:
+        authorship_sites.append((cond, "Condition", "recorder", "recording clinician", [cond.get("recorder")]))
+    for enc in encounters:
+        actors = [(p or {}).get("individual") for p in (enc.get("participant") or [])]
+        authorship_sites.append((enc, "Encounter", "participant", "attending clinician", actors))
+    for proc in procedures:
+        actors = [(p or {}).get("actor") for p in (proc.get("performer") or [])]
+        authorship_sites.append((proc, "Procedure", "performer", "performing clinician", actors))
+
+    for resource, resource_type, path, role, candidates in authorship_sites:
+        for candidate in candidates:
+            ref = ((candidate or {}).get("reference") or "")
+            if not ref.startswith("Practitioner/"):
+                continue
+            if repository.get_resource("Practitioner", ref.split("Practitioner/")[1]):
+                continue
+            alerts.append({
+                "id": f"CDS-INTEGRITY-MISSING-PRAC-{resource.get('id')}",
+                "severity": "CRITICAL" if resource_type == "MedicationRequest" else "WARNING",
+                "category": "Data Conformance & Safety",
+                "title": "Unresolved Practitioner Reference",
+                "summary": (
+                    f"This {resource_type} names {role} {ref}, and that practitioner is not in the record. "
+                    "Clinical authorship cannot be authenticated."
+                ),
+                "recommendation": "Reconcile the practitioner registry identifier before transmitting a clinical transfer bundle.",
+                "guideline": "HL7 FHIR R4 US Core Implementation Guide (Author Attribution)",
+                "target_resources": [
+                    {"resourceType": resource_type, "id": resource.get("id"),
+                     "display": f"{resource_type}.{path}"}
+                ]
+            })
 
     # -------------------------------------------------------------------------
     # Rule 4: Pharmacogenomics (PGx) Precision Dosing Contraindications

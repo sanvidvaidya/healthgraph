@@ -35,6 +35,49 @@ Fragmented medical records create serious financial and clinical problems for he
 
 ---
 
+## Measuring the engine on itself
+
+Five hand-written patients can show a rule firing. They cannot say which rules
+fire often, which never fire at all, or how often an order cannot be judged
+because the evidence is missing. So HealthGraph measures itself:
+
+```
+python scripts/run_benchmark.py --size 1000 --seed 20261227
+```
+
+This generates 1,000 synthetic patients from a seed, runs every rule over every
+one of them, and counts the results. The same seed always produces the same
+cohort, so every figure can be reproduced. The **Benchmark** screen on the site
+does the same work in your browser.
+
+On 1,000 patients (11,419 FHIR resources, about 1.8 ms per patient):
+
+- **74.5% of the 5,000 drug orders checked could not be assessed**, because the
+  patient had never had the genetic test the rule depends on. The engine says
+  so rather than reporting them as safe. 21.1% passed, 3.6% drew a warning,
+  0.8% were blocked outright.
+- **515 alerts** across the cohort, 0.52 per patient; 610 patients drew none.
+- **Every rule that can fire on patient data fired at least once.** Getting
+  there found a real bug: the referential-integrity rule only read a
+  prescription's author, so a broken reference on a lab result or diagnosis was
+  invisible to it. That was undetectable on five patients.
+
+Full method, results and limitations: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+These are counts on synthetic records, not a measure of clinical accuracy — no
+record here carries a known right answer, so no false-positive rate can be
+computed from it.
+
+## Check it for yourself
+
+On the genetics screen, **Try to break it** lets you change the patient's
+record and watch every verdict follow: move the kidney result to 22 and the
+metformin surveillance note becomes a hard contraindication; delete the CYP2C19
+result and a blocked order becomes "not assessed" rather than safe. One button
+puts the original records back. Nothing is written in advance, so you do not
+have to take that claim on trust.
+
+---
+
 ## What We Added in the Latest Version
 
 Here are the main capabilities in this release:
@@ -44,6 +87,8 @@ Here are the main capabilities in this release:
 - **SMART on FHIR v2 App Launch:** Implements the SMART on FHIR v2 specification (OAuth 2.0 with PKCE) with an embedded EHR launch simulator, demonstrating how clinical decision support tools integrate into hospital workflows without proprietary EHR lock-in.
 - **Pharmacogenomics (PGx) Precision Dosing:** Evaluates genetic alleles (such as CYP2D6, CYP2C19, and SLCO1B1) against CPIC clinical guidelines to prevent adverse drug reactions.
 - **Real-Time FHIR Subscriptions:** Webhook notifications that alert hospital systems when critical lab results (such as elevated cardiac troponin) are entered.
+- **A reproducible benchmark:** A seeded cohort generator and a runner that measures every rule across a whole population, reports the rules that never fire, and states what the measurement cannot show.
+- **An editable record:** Any visitor can change a fact in a patient's record and watch every screen recompute from it, then restore the original.
 - **Dual Working Surfaces:** A React web application with visual relationship graphs and a dedicated Python Streamlit application for clinical review.
 
 ---

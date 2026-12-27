@@ -805,6 +805,10 @@ class HealthGraphService:
             self.bundle = json.load(f)
         self.repo.clear_all()
         loaded_count = self.repo.load_bundle(self.bundle)
+        # The genetics engine keeps its own copy of each patient's profile, and
+        # the what-if editor can empty it. Rebuild it too, or a reset would
+        # restore the records while leaving the patient untested.
+        self.pgx_engine = PharmacogenomicsEngine(self.repo)
         self._rebuild_all_engines()
         return JSONResponse({
             "message": (
@@ -1390,3 +1394,155 @@ class HealthGraphService:
         answers = body.get("answers", {})
         res = self.sdoh.evaluate_screening(patient_id, answers)
         return JSONResponse(res)
+
+    # -------------------------------------------------------------------------
+    # Benchmark: run every rule over a generated cohort
+    # -------------------------------------------------------------------------
+
+    async def api_post_benchmark_run(self, request: Request) -> JSONResponse:
+        """POST /api/benchmark/run - Generate a cohort and count what every rule does.
+
+        The generated cohort is held in its own repository and thrown away, so
+        running a benchmark never disturbs the records the user has loaded.
+        """
+        from healthgraph.core.benchmark import run_generated_benchmark
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        try:
+            size = int(body.get("size", 250))
+            seed = int(body.get("seed", 20261227))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "size and seed must be whole numbers."}, status_code=400)
+        if not 1 <= size <= 2000:
+            return JSONResponse(
+                {"error": "size must be between 1 and 2000. Larger runs belong on the command line: "
+                          "python scripts/run_benchmark.py --size 10000"},
+                status_code=400,
+            )
+        return JSONResponse(run_generated_benchmark(size=size, seed=seed))
+
+    # -------------------------------------------------------------------------
+    # What-if: change one fact in the record and recompute
+    # -------------------------------------------------------------------------
+
+    WHATIF_GENES = {
+        "CYP2C19": "92841-6",
+        "CYP2D6": "92842-4",
+        "SLCO1B1": "92845-7",
+        "HLA-B*57:01": "49683-6",
+        "DPYD": "92847-3",
+    }
+
+    def _whatif_latest_observation(self, patient_id: str, loinc: str) -> Optional[Dict[str, Any]]:
+        found = [
+            o for o in (self.repo.list_resources(resource_type="Observation", patient_id=patient_id) or [])
+            if loinc in [c.get("code") for c in (o.get("code") or {}).get("coding", [])]
+        ]
+        if not found:
+            return None
+        return max(found, key=lambda o: o.get("effectiveDateTime", ""))
+
+    async def api_post_whatif_apply(self, request: Request) -> JSONResponse:
+        """POST /api/whatif/apply - Edit one patient's record, then recompute everything.
+
+        This is the honest version of "the answers are calculated": a visitor
+        changes a number or removes a result, and every screen recomputes from
+        the changed record. POST /api/bundle/reset puts the original back.
+        """
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+
+        patient_id = body.get("patient_id") or body.get("patientId") or "PAT-VANCE-01"
+        if not self.repo.get_resource("Patient", patient_id):
+            return JSONResponse({"error": f"No patient {patient_id} is loaded."}, status_code=404)
+
+        changes: List[str] = []
+
+        def set_observation_value(loinc: str, new_value: float, label: str, unit: str) -> None:
+            observation = self._whatif_latest_observation(patient_id, loinc)
+            if not observation:
+                changes.append(f"No {label} result exists for this patient, so none was changed.")
+                return
+            old = (observation.get("valueQuantity") or {}).get("value")
+            observation.setdefault("valueQuantity", {"unit": unit})
+            observation["valueQuantity"]["value"] = round(float(new_value), 1)
+            self.repo.insert_resource(observation, overwrite=True)
+            for entry in self.bundle.get("entry", []):
+                resource = entry.get("resource") or {}
+                if resource.get("resourceType") == "Observation" and resource.get("id") == observation.get("id"):
+                    entry["resource"] = observation
+            changes.append(f"Latest {label} changed from {old} to {observation['valueQuantity']['value']}.")
+
+        if body.get("egfr") is not None:
+            set_observation_value("33914-3", float(body["egfr"]), "eGFR", "mL/min/1.73m2")
+        if body.get("hba1c") is not None:
+            set_observation_value("4548-4", float(body["hba1c"]), "HbA1c", "%")
+
+        # Removing a genetic result has to clear the engine's in-memory profile
+        # as well, because that is consulted before the FHIR records.
+        remove_genes = body.get("remove_genes") or body.get("removeGenes") or []
+        if remove_genes:
+            profile = self.pgx_engine.extract_patient_pgx_profile(patient_id)
+            kept = [gp for gp in profile if gp.gene not in remove_genes]
+            self.pgx_engine.register_patient_profile(patient_id, kept)
+            for gene in remove_genes:
+                loinc = self.WHATIF_GENES.get(gene)
+                observation = self._whatif_latest_observation(patient_id, loinc) if loinc else None
+                if observation:
+                    self.repo.delete_resource("Observation", observation.get("id"))
+                    self.bundle["entry"] = [
+                        e for e in self.bundle.get("entry", [])
+                        if not ((e.get("resource") or {}).get("resourceType") == "Observation"
+                                and (e.get("resource") or {}).get("id") == observation.get("id"))
+                    ]
+            changes.append(
+                f"Removed the genetic result for {', '.join(remove_genes)}; the patient is now untested for "
+                f"{'them' if len(remove_genes) > 1 else 'it'}."
+            )
+
+        remove_conditions = body.get("remove_conditions") or body.get("removeConditions") or []
+        for prefix in remove_conditions:
+            for condition in (self.repo.list_resources(resource_type="Condition", patient_id=patient_id) or []):
+                codes = [c.get("code", "") for c in (condition.get("code") or {}).get("coding", [])]
+                if any(code.startswith(prefix) for code in codes):
+                    self.repo.delete_resource("Condition", condition.get("id"))
+                    self.bundle["entry"] = [
+                        e for e in self.bundle.get("entry", [])
+                        if not ((e.get("resource") or {}).get("resourceType") == "Condition"
+                                and (e.get("resource") or {}).get("id") == condition.get("id"))
+                    ]
+                    changes.append(f"Removed the diagnosis {condition.get('id')} ({prefix}).")
+
+        remove_medications = body.get("remove_medications") or body.get("removeMedications") or []
+        for word in remove_medications:
+            for med in (self.repo.list_resources(resource_type="MedicationRequest", patient_id=patient_id) or []):
+                text = ((med.get("medicationCodeableConcept") or {}).get("text") or "").lower()
+                if word.lower() in text:
+                    self.repo.delete_resource("MedicationRequest", med.get("id"))
+                    self.bundle["entry"] = [
+                        e for e in self.bundle.get("entry", [])
+                        if not ((e.get("resource") or {}).get("resourceType") == "MedicationRequest"
+                                and (e.get("resource") or {}).get("id") == med.get("id"))
+                    ]
+                    changes.append(f"Removed the {word} prescription ({med.get('id')}).")
+
+        if not changes:
+            changes.append("Nothing was changed.")
+
+        self._rebuild_all_engines()
+        from healthgraph.core.cds import evaluate_cds_rules
+
+        alerts = evaluate_cds_rules(patient_id, self.repo)
+        return JSONResponse({
+            "patientId": patient_id,
+            "patientName": self.patient_display_name(patient_id),
+            "changes": changes,
+            "alerts": alerts,
+            "alertCount": len(alerts),
+            "note": "Every screen now recomputes from the changed record. Reset restores the original.",
+        })

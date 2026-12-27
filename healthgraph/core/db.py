@@ -261,6 +261,21 @@ class FHIRRepository:
             })
         return results
 
+    def delete_resource(self, resource_type: str, resource_id: str) -> bool:
+        """Removes one resource and the reference edges that start at it."""
+        if not resource_type or not resource_id:
+            return False
+        with self.conn:
+            cursor = self.conn.execute(
+                "DELETE FROM resources WHERE resource_type = ? AND id = ?;",
+                (resource_type, resource_id),
+            )
+            self.conn.execute(
+                "DELETE FROM resource_references WHERE source_type = ? AND source_id = ?;",
+                (resource_type, resource_id),
+            )
+        return cursor.rowcount > 0
+
     def clear_all(self) -> None:
         """Empties repository tables for fresh bundle import."""
         with self.conn:

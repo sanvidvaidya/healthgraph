@@ -19,11 +19,13 @@ import CommandPalette from './components/CommandPalette';
 import SmartOnFhir from './components/SmartOnFhir';
 import SubscriptionsConsole from './components/SubscriptionsConsole';
 import PharmacogenomicsLab from './components/PharmacogenomicsLab';
+import BenchmarkLab from './components/BenchmarkLab';
 import EngineStatus from './components/EngineStatus';
 import { api } from './api';
+import EditedRecordBanner from './components/EditedRecordBanner';
 
 const VALID_TABS = new Set([
-  'narrative', 'smart', 'subscriptions', 'pgx', 'ehr-sim', 'rosetta', 'copilot', 'privacy',
+  'narrative', 'smart', 'subscriptions', 'pgx', 'benchmark', 'ehr-sim', 'rosetta', 'copilot', 'privacy',
   'actuarial', 'pipeline', 'dossier', 'graph', 'quality', 'terminology', 'api',
 ]);
 
@@ -119,6 +121,8 @@ export default function App() {
       />
 
       <EngineStatus />
+
+      <EditedRecordBanner />
 
       {/* Main View Transition Container (Motion) */}
       <main style={{ flex: 1 }}>
@@ -329,6 +333,18 @@ export default function App() {
                 selectedPatientId={selectedPatientId}
                 setCurrentTab={setCurrentTab}
               />
+            </motion.div>
+          )}
+
+          {currentTab === 'benchmark' && (
+            <motion.div
+              key="benchmark"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <BenchmarkLab />
             </motion.div>
           )}
 

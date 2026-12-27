@@ -18,7 +18,8 @@ import {
   TrendingUp,
   KeyRound,
   Radio,
-  Dna
+  Dna,
+  BarChart3
 } from 'lucide-react';
 import { api } from '../api';
 
@@ -75,6 +76,7 @@ export default function Header({
     { id: 'smart', label: 'SMART on FHIR', icon: KeyRound, desc: 'OAuth 2.0 PKCE Discovery & EHR Ingestion' },
     { id: 'subscriptions', label: 'Subscriptions', icon: Radio, desc: 'Real-Time FHIR REST Hooks & Audit Ledger' },
     { id: 'pgx', label: 'PGx Dosing', icon: Dna, desc: 'CPIC Guideline Variant Precision Dosing' },
+    { id: 'benchmark', label: 'Benchmark', icon: BarChart3, desc: 'Every rule measured over a generated cohort' },
     { id: 'ehr-sim', label: 'EHR Simulator', icon: Monitor, desc: 'Point-of-Care CDS Hooks & Pre-Flight' },
     { id: 'rosetta', label: 'Rosetta Stone', icon: FileCode2, desc: 'HL7 v2 & C-CDA to FHIR Converter' },
     { id: 'copilot', label: 'Clinical Copilot', icon: Sparkles, desc: 'Deterministic Graph-RAG Causal AI' },

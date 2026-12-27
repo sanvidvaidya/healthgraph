@@ -122,6 +122,8 @@ routes.extend([
     Route("/api/trials/screen", endpoint=service.api_get_trials_screen, methods=["GET"]),
     Route("/api/terminology", endpoint=service.api_get_terminology, methods=["GET"]),
     Route("/api/search", endpoint=service.api_get_search, methods=["GET"]),
+    Route("/api/benchmark/run", endpoint=service.api_post_benchmark_run, methods=["POST"]),
+    Route("/api/whatif/apply", endpoint=service.api_post_whatif_apply, methods=["POST"]),
     Route("/api/bundle/import", endpoint=service.api_post_bundle_import, methods=["POST"]),
     Route("/api/bundle/reset", endpoint=service.api_post_bundle_reset, methods=["POST"]),
     Route("/api/bundle/export", endpoint=service.api_get_bundle_export, methods=["GET"]),

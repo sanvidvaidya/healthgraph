@@ -18,6 +18,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { api } from '../api';
+import WhatIfPanel from './WhatIfPanel';
 
 export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01', onSelectResource, setCurrentTab }) {
   const [patientId, setPatientId] = useState(selectedPatientId);
@@ -244,6 +245,14 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
       </div>
 
       {/* Tab 1: Point-of-Care Pre-Order Verification */}
+      {activeTab === 'preorder' && (
+        <WhatIfPanel
+          patientId={patientId}
+          patientName={patientProfile?.patientName}
+          onChanged={() => loadPgxData(patientId)}
+        />
+      )}
+
       {activeTab === 'preorder' && (
         <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px' }}>
           {/* Drug Selection Panel */}

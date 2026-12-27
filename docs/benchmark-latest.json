@@ -1,0 +1,273 @@
+{
+  "patients": 1000,
+  "resources": 11419,
+  "composition": {
+    "counts": {
+      "diabetes": 350,
+      "kidneyDisease": 355,
+      "heartAttack": 92,
+      "onMetformin": 290,
+      "onStatin": 348,
+      "onClopidogrel": 62,
+      "withGenomicResults": 380
+    },
+    "age": {
+      "mean": 62.306,
+      "median": 62.0,
+      "max": 94,
+      "min": 19
+    },
+    "latestEgfr": {
+      "mean": 73.737,
+      "median": 74.7,
+      "max": 125.0,
+      "min": 6.2
+    },
+    "latestEgfrBands": {
+      "under30": 52,
+      "30to44": 112,
+      "45to59": 151,
+      "60plus": 684
+    },
+    "patientsWithoutEgfr": 1
+  },
+  "timing": {
+    "totalMs": 1767.7,
+    "msPerPatient": 1.77,
+    "rulesMs": 285.3,
+    "orderChecksMs": 725.3,
+    "paperworkMs": 309.5,
+    "trialScreeningMs": 254.4,
+    "cohortGenerationMs": 396.3
+  },
+  "cds": {
+    "totalAlerts": 515,
+    "alertsPerPatient": {
+      "mean": 0.515,
+      "median": 0.0,
+      "max": 3,
+      "min": 0
+    },
+    "patientsWithNoAlert": 610,
+    "patientsWithCriticalAlert": 15,
+    "bySeverity": {
+      "WARNING": 267,
+      "INFO": 233,
+      "CRITICAL": 15
+    },
+    "byRule": {
+      "CDS-GLYCEMIC-CONTROL-WARN": 145,
+      "CDS-GLYCEMIC-CONTROL-TARGET": 123,
+      "CDS-GLYCEMIC-ABOVE-TARGET": 82,
+      "CDS-RENAL-METFORMIN-SURVEILLANCE": 46,
+      "CDS-INTEGRITY-MISSING-PRAC": 40,
+      "PGX-SLCO1B1-ATORVASTATIN": 35,
+      "CDS-RENAL-METFORMIN-WARN": 27,
+      "CDS-RENAL-METFORMIN-CRIT": 11,
+      "PGX-CYP2C19-CLOPIDOGREL": 6,
+      "CDS-PGX-UNAVAILABLE": 0
+    },
+    "rulesNeverFired": [
+      {
+        "rule": "CDS-PGX-UNAVAILABLE",
+        "expected": true,
+        "note": "Only fires when the genetics check itself throws; silence here means it ran."
+      }
+    ]
+  },
+  "orderChecks": {
+    "drugsTried": [
+      "Clopidogrel (Plavix)",
+      "Codeine / Tramadol",
+      "Atorvastatin (Lipitor)",
+      "Fluorouracil (5-FU)",
+      "Abacavir (Ziagen)"
+    ],
+    "totalChecks": 5000,
+    "byStatus": {
+      "NOT_ASSESSED": 3727,
+      "WARNING": 178,
+      "PASSED": 1054,
+      "CONTRAINDICATED": 41
+    },
+    "byDrug": {
+      "Clopidogrel (Plavix)": {
+        "NOT_ASSESSED": 752,
+        "WARNING": 67,
+        "PASSED": 172,
+        "CONTRAINDICATED": 9
+      },
+      "Codeine / Tramadol": {
+        "NOT_ASSESSED": 745,
+        "PASSED": 235,
+        "CONTRAINDICATED": 4,
+        "WARNING": 16
+      },
+      "Atorvastatin (Lipitor)": {
+        "NOT_ASSESSED": 746,
+        "WARNING": 95,
+        "PASSED": 159
+      },
+      "Fluorouracil (5-FU)": {
+        "NOT_ASSESSED": 742,
+        "PASSED": 241,
+        "CONTRAINDICATED": 17
+      },
+      "Abacavir (Ziagen)": {
+        "NOT_ASSESSED": 742,
+        "PASSED": 247,
+        "CONTRAINDICATED": 11
+      }
+    },
+    "contraindicatedExamples": [
+      {
+        "patientId": "PAT-COHORT-00243",
+        "drug": "Fluorouracil (5-FU)",
+        "gene": "DPYD",
+        "diplotype": "*1/*2A",
+        "phenotype": "Intermediate Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00284",
+        "drug": "Codeine / Tramadol",
+        "gene": "CYP2D6",
+        "diplotype": "*1/*1xN",
+        "phenotype": "Ultrarapid Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00160",
+        "drug": "Abacavir (Ziagen)",
+        "gene": "HLA-B*57:01",
+        "diplotype": "Positive",
+        "phenotype": "Positive"
+      },
+      {
+        "patientId": "PAT-COHORT-00746",
+        "drug": "Fluorouracil (5-FU)",
+        "gene": "DPYD",
+        "diplotype": "*1/*2A",
+        "phenotype": "Intermediate Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00017",
+        "drug": "Fluorouracil (5-FU)",
+        "gene": "DPYD",
+        "diplotype": "*1/*2A",
+        "phenotype": "Intermediate Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00944",
+        "drug": "Abacavir (Ziagen)",
+        "gene": "HLA-B*57:01",
+        "diplotype": "Positive",
+        "phenotype": "Positive"
+      },
+      {
+        "patientId": "PAT-COHORT-00970",
+        "drug": "Fluorouracil (5-FU)",
+        "gene": "DPYD",
+        "diplotype": "*1/*2A",
+        "phenotype": "Intermediate Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00611",
+        "drug": "Codeine / Tramadol",
+        "gene": "CYP2D6",
+        "diplotype": "*1/*1xN",
+        "phenotype": "Ultrarapid Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00948",
+        "drug": "Clopidogrel (Plavix)",
+        "gene": "CYP2C19",
+        "diplotype": "*2/*2",
+        "phenotype": "Poor Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00025",
+        "drug": "Fluorouracil (5-FU)",
+        "gene": "DPYD",
+        "diplotype": "*1/*2A",
+        "phenotype": "Intermediate Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00979",
+        "drug": "Fluorouracil (5-FU)",
+        "gene": "DPYD",
+        "diplotype": "*2A/*2A",
+        "phenotype": "Poor Metabolizer"
+      },
+      {
+        "patientId": "PAT-COHORT-00979",
+        "drug": "Abacavir (Ziagen)",
+        "gene": "HLA-B*57:01",
+        "diplotype": "Positive",
+        "phenotype": "Positive"
+      }
+    ],
+    "shareNotAssessed": 0.7454
+  },
+  "priorAuth": {
+    "byStatus": {
+      "REVIEW_REQUIRED": 830,
+      "READY_TO_SUBMIT": 154,
+      "NOT_READY": 16
+    },
+    "unmetCriteria": {
+      "CRIT-PRIOR-CARE": 837,
+      "CRIT-INDICATION": 348,
+      "CRIT-COMPLETE": 19,
+      "CRIT-ATTRIBUTION": 26
+    }
+  },
+  "quality": {
+    "hedis": {
+      "NONE": {
+        "NOT_APPLICABLE": 597
+      },
+      "SPC": {
+        "COMPLIANT": 92
+      },
+      "HBD": {
+        "NON_COMPLIANT": 61,
+        "COMPLIANT": 289
+      },
+      "KED": {
+        "GAP": 350
+      }
+    }
+  },
+  "trials": [
+    {
+      "id": "TRIAL-DIAB-CKD-2026",
+      "title": "Phase III Renal Outcomes Study with SGLT2/GLP-1 Co-Therapy",
+      "evaluated": 1000,
+      "eligible": 83
+    },
+    {
+      "id": "TRIAL-CARD-RECOVERY-04",
+      "title": "Longitudinal Post-Revascularization Dual Antiplatelet & Lipid Surveillance",
+      "evaluated": 1000,
+      "eligible": 46
+    }
+  ],
+  "limitations": [
+    "These are counts on synthetic records, not a measure of clinical accuracy.",
+    "No record here carries a known right answer, so no false-positive or false-negative rate can be computed.",
+    "The cohort's prevalences and phenotype frequencies are approximations chosen to exercise the rules.",
+    "A rule that never fires may be unreachable, or may simply have no matching patient in this cohort."
+  ],
+  "cohort": {
+    "module": "healthgraph.core.cohort",
+    "seed": 20261227,
+    "size": 1000,
+    "referenceDate": "2026-01-15",
+    "patientsWithGenomicResults": 380,
+    "patientsWithInjectedDefects": {
+      "danglingPractitioner": 40,
+      "conditionWithoutStatus": 19,
+      "observationWithoutValue": 17
+    }
+  },
+  "reproduce": "python scripts/run_benchmark.py --size 1000 --seed 20261227"
+}
