@@ -65,3 +65,9 @@ desktop.ini
 # Ensure pre-built dist assets are tracked
 !frontend/dist/**
 !dist/**
+
+# Pyodide runtime and wheels are fetched at build time by
+# frontend/scripts/copy-pyodide.mjs (checksums pinned), not committed.
+frontend/public/pyodide/
+frontend/dist/pyodide/
+dist/pyodide/

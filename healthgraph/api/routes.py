@@ -806,7 +806,11 @@ class HealthGraphService:
         loaded_count = self.repo.load_bundle(self.bundle)
         self._rebuild_all_engines()
         return JSONResponse({
-            "message": f"Reset to default cohort ({loaded_count} resources).",
+            "message": (
+                f"Reset to default cohort: {loaded_count} bundle entries, {len(self.store)} unique resources "
+                "(one Observation ID appears twice on purpose, as a data-quality test case)."
+            ),
+            "bundleEntries": loaded_count,
             "totalResources": len(self.store),
             "status": "success"
         })

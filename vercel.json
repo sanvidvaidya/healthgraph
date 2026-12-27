@@ -35,11 +35,20 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/pyodide/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/((?!assets/|pyodide/|engine/|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ]

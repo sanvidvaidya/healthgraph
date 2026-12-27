@@ -20,7 +20,31 @@ jobs:
         run: |
           pip install --upgrade pip
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          pip install pytest starlette
+          pip install pytest starlette httpx2
       - name: Run test suite
         run: |
           PYTHONPATH=. pytest -v
+
+  web:
+    name: Website build (in-browser Python engine)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+      - name: Build (fetches the pinned Pyodide runtime and checks its hashes)
+        working-directory: frontend
+        run: npm run build
+      - name: Engine bundle and runtime are in the build
+        working-directory: frontend
+        run: |
+          test -f dist/engine/engine.zip
+          test -f dist/engine/manifest.json
+          test -f dist/pyodide/pyodide.asm.wasm
+          ls dist/pyodide/*.whl

@@ -816,3 +816,8 @@ html.lenis, html.lenis body {
   }
 }
 
+
+/* In-browser engine status */
+@keyframes hg-spin { to { transform: rotate(360deg); } }
+.hg-spin { animation: hg-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .hg-spin { animation: none; } }

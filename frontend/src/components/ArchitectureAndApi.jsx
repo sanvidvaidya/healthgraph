@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { engineFetch } from '../engine/client.js';
 import { 
   Terminal, 
   Play, 
@@ -104,14 +105,16 @@ export default function ArchitectureAndApi() {
     setIsLoading(true);
     const start = performance.now();
     try {
-      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      // Answered by the Python route table running in this browser tab.
+      const res = await engineFetch('GET', url, undefined, { accept: 'application/json' });
       const elapsed = Math.round(performance.now() - start);
       setResponseTime(elapsed);
       setHttpStatus(res.status);
-      const data = await res.json();
+      let data = res.body;
+      try { data = JSON.parse(res.body); } catch { /* non-JSON body, show as text */ }
       setResponseJson(data);
     } catch (err) {
-      setHttpStatus(500);
+      setHttpStatus(0);
       setResponseJson({ error: err.message });
     } finally {
       setIsLoading(false);
