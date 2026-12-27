@@ -151,13 +151,27 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
                                 {"resourceType": "Condition", "id": diabetes_condition_id, "display": "Type 2 Diabetes Mellitus"}
                             ]
                         })
+                    elif hba1c_val > 7.0:
+                        # Between target and the intensification threshold: neither a gap nor a win.
+                        alerts.append({
+                            "id": "CDS-GLYCEMIC-ABOVE-TARGET",
+                            "severity": "INFO",
+                            "category": "Chronic Disease Surveillance",
+                            "title": "HbA1c above target, below the intensification threshold",
+                            "summary": f"Latest HbA1c is {hba1c_val}%, above the 7.0% target but below the 8.0% level that prompts a change of therapy.",
+                            "recommendation": "Continue current therapy and review at the next visit. The target is individual to the patient.",
+                            "guideline": "American Diabetes Association Standards of Medical Care (Glycemic Targets)",
+                            "target_resources": [
+                                {"resourceType": "Observation", "id": latest_hba1c.get("id"), "display": f"HbA1c: {hba1c_val}%"}
+                            ]
+                        })
                     else:
                         alerts.append({
                             "id": "CDS-GLYCEMIC-CONTROL-TARGET",
                             "severity": "INFO",
                             "category": "Therapeutic Milestone",
                             "title": "Glycemic Target Attained",
-                            "summary": f"Latest HbA1c of {hba1c_val}% meets the ADA clinical target threshold of 7.0%.",
+                            "summary": f"Latest HbA1c of {hba1c_val}% is at or below the ADA target of 7.0%.",
                             "recommendation": "Continue current antihyperglycemic regimen and schedule routine 6-month surveillance.",
                             "guideline": "ADA Clinical Practice Recommendations for Glycemic Control",
                             "target_resources": [
@@ -212,467 +226,456 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
                 "fda_black_box": pa.fda_black_box_warning,
                 "alternative_medications": pa.alternative_medications
             })
-    except Exception:
-        pass
+    except Exception as exc:
+        # A genetics rule that fails must be visible, not silently dropped from the list.
+        alerts.append({
+            "id": "CDS-PGX-UNAVAILABLE",
+            "severity": "WARNING",
+            "category": "Pharmacogenomics",
+            "title": "Genetic checks did not run",
+            "summary": f"The pharmacogenomic rules could not be evaluated: {exc}",
+            "recommendation": "Treat this patient as unscreened for gene-drug interactions until the check runs.",
+            "guideline": "CPIC Level A/B guidelines",
+            "target_resources": []
+        })
 
     return alerts
 
 
+# -----------------------------------------------------------------------------
+# Everything below is computed from the patient's own records at call time.
+# Where a figure cannot be derived from the loaded data (payment weights, refill
+# claims), these functions return ``None`` and say why, rather than a number
+# that looks measured but is not.
+# -----------------------------------------------------------------------------
+
+# A small, explicit map from ICD-10 prefixes to CMS-HCC V28 categories. It covers
+# only what this synthetic cohort contains; anything else is reported as unmapped.
+HCC_MAP = {
+    "E11": ("HCC 37", "Diabetes with chronic complications or long-term insulin use"),
+    "N18": ("HCC 328", "Chronic kidney disease, stage 3"),
+    "I21": ("HCC 222", "Acute myocardial infarction"),
+    "I25": ("HCC 224", "Chronic ischemic heart disease"),
+    "C18": ("HCC 17", "Colorectal cancer"),
+    "J45": ("HCC 280", "Asthma"),
+}
+
+MONTH_DAYS = 30.44
+
+
+def _when(resource: Dict[str, Any]) -> str:
+    for key in ("effectiveDateTime", "onsetDateTime", "authoredOn", "performedDateTime", "issued", "recordedDate"):
+        if resource.get(key):
+            return str(resource[key])
+    period = resource.get("performedPeriod") or resource.get("period") or {}
+    return str(period.get("start", ""))
+
+
+def _as_date(value: str):
+    import datetime
+    if not value:
+        return None
+    try:
+        return datetime.date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _concept_text(concept: Dict[str, Any]) -> str:
+    if not concept:
+        return ""
+    if concept.get("text"):
+        return concept["text"]
+    for coding in concept.get("coding", []):
+        if coding.get("display"):
+            return coding["display"]
+    return ""
+
+
+def _concept_codes(concept: Dict[str, Any]) -> List[str]:
+    return [c.get("code", "") for c in (concept or {}).get("coding", [])]
+
+
+def _latest(resources: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    dated = [r for r in resources if _when(r)]
+    return max(dated, key=_when) if dated else None
+
+
+def _observations_with(observations: List[Dict[str, Any]], loinc: str) -> List[Dict[str, Any]]:
+    return [o for o in observations if loinc in _concept_codes(o.get("code", {}))]
+
+
+def _is_active(condition: Dict[str, Any]) -> bool:
+    codes = _concept_codes(condition.get("clinicalStatus", {}))
+    return "active" in codes or "recurrence" in codes or "relapse" in codes
+
+
+def _broken_references(resources: List[Dict[str, Any]], repository) -> List[str]:
+    """References on these resources that point at a record the bundle does not hold."""
+    broken: List[str] = []
+    for resource in resources:
+        for field in ("requester", "performer", "asserter", "encounter", "recorder"):
+            value = resource.get(field)
+            for ref in (value if isinstance(value, list) else [value]):
+                target = (ref or {}).get("reference", "") if isinstance(ref, dict) else ""
+                if not target or "/" not in target:
+                    continue
+                resource_type, resource_id = target.split("/", 1)
+                if not repository.get_resource(resource_type, resource_id):
+                    broken.append(f"{resource.get('resourceType')}/{resource.get('id')} -> {target}")
+    return broken
+
+
 def evaluate_prior_auth_readiness(patient_id: str, repository) -> Dict[str, Any]:
     """
-    Evaluates Da Vinci CRD (Coverage Requirements Discovery) and DTR
-    (Documentation Templates and Rules) prior authorization readiness.
-    Checks medical necessity evidence, diagnostic biomarkers, and attribution integrity.
+    Checks whether this patient's records carry the documentation a payer asks for.
+
+    The criteria are the same for every patient and each one is answered from the
+    record, so a patient whose evidence is missing is reported as incomplete.
     """
     patient = repository.get_resource("Patient", patient_id)
     if not patient:
         return {
             "patientId": patient_id,
-            "status": "DENIED",
-            "procedure": "Unknown Service",
-            "ruleId": "CMS-0057-F",
-            "summary": "Patient record not found in system repository.",
+            "status": "NOT_ASSESSABLE",
+            "procedure": "Unknown service",
+            "ruleId": "Da Vinci DTR documentation check",
+            "summary": "No patient with this id is loaded, so nothing can be checked.",
             "approvalReadinessScore": 0,
             "criteria": [],
-            "estimatedSavings": "$0",
-            "denialRiskAvoided": "$0"
+            "costImpact": None,
+            "costImpactNote": "This prototype holds no payer contract or fee data, so no money figure is calculated.",
         }
 
     conditions = repository.list_resources(resource_type="Condition", patient_id=patient_id)
     observations = repository.list_resources(resource_type="Observation", patient_id=patient_id)
     medications = repository.list_resources(resource_type="MedicationRequest", patient_id=patient_id)
     procedures = repository.list_resources(resource_type="Procedure", patient_id=patient_id)
-    reports = repository.list_resources(resource_type="DiagnosticReport", patient_id=patient_id)
 
-    # Check referential integrity for active prescriptions
-    has_broken_prac = False
-    for med in medications:
-        ref = (med.get("requester") or {}).get("reference", "")
-        if ref.startswith("Practitioner/"):
-            prac_id = ref.split("Practitioner/")[1]
-            if not repository.get_resource("Practitioner", prac_id):
-                has_broken_prac = True
-                break
+    # The service under review is the patient's most recent order, whatever it is.
+    newest_med = _latest([m for m in medications if m.get("status") == "active"]) or _latest(medications)
+    newest_proc = _latest(procedures)
+    if newest_med and (not newest_proc or _when(newest_med) >= _when(newest_proc)):
+        service = _concept_text(newest_med.get("medicationCodeableConcept", {})) or "Medication order"
+        service_resource = newest_med
+    elif newest_proc:
+        service = _concept_text(newest_proc.get("code", {})) or "Procedure"
+        service_resource = newest_proc
+    else:
+        service = "No order on file"
+        service_resource = None
 
-    # 1. Eleanor Vance: SGLT2 / Second-line Antidiabetic
-    if patient_id == "PAT-VANCE-01":
-        criteria = [
-            {
-                "id": "CRIT-DIAB-DX",
-                "name": "Documented Primary Indication (Type 2 Diabetes)",
-                "status": "MET",
-                "detail": "Confirmed via Condition/COND-01 (ICD-10: E11.9, SNOMED: 44054006)",
-                "evidence": {"resourceType": "Condition", "id": "COND-01"}
-            },
-            {
-                "id": "CRIT-HBA1C-ELEV",
-                "name": "Documented Glycemic Target Elevation (HbA1c >= 7.0%)",
-                "status": "MET",
-                "detail": "Longitudinal HbA1c trajectory documented (9.4% down to 7.0% under multi-drug therapy)",
-                "evidence": {"resourceType": "Observation", "id": "OBS-VANCE-A1C-1"}
-            },
-            {
-                "id": "CRIT-FIRSTLINE-METFORMIN",
-                "name": "Documented First-Line Biguanide (Metformin) Trial",
-                "status": "MET",
-                "detail": "Metformin HCl 1000mg prescribed and verified in MedicationRequest/MED-METFORMIN-01",
-                "evidence": {"resourceType": "MedicationRequest", "id": "MED-METFORMIN-01"}
-            },
-            {
-                "id": "CRIT-RENAL-THRESHOLD",
-                "name": "Renal Safety Gate (eGFR >= 30 mL/min/1.73m2)",
-                "status": "MET",
-                "detail": "Current verified eGFR 48 mL/min satisfies safe initiation criteria for Empagliflozin",
-                "evidence": {"resourceType": "Observation", "id": "OBS-VANCE-EGFR-2"}
-            },
-            {
-                "id": "CRIT-ATTRIBUTION",
-                "name": "Prescriber & Encounter Attribution Integrity",
-                "status": "MET",
-                "detail": "Valid NPI and licensed practitioner attribution verified across all orders",
-                "evidence": {"resourceType": "Practitioner", "id": "PRAC-CHEN-01"}
-            }
-        ]
-        return {
-            "patientId": patient_id,
-            "status": "APPROVED",
-            "procedure": "Specialty SGLT2 Inhibitor Therapy (Empagliflozin 10mg)",
-            "ruleId": "Da Vinci DTR #DTR-DIAB-2026",
-            "summary": "100% Medical Necessity Criteria Satisfied. Longitudinal lab and prescription history qualify for automated prior-authorization approval under CMS-0057-F fast-track guidelines.",
-            "approvalReadinessScore": 100,
-            "criteria": criteria,
-            "estimatedSavings": "$2,850/yr",
-            "denialRiskAvoided": "$420 Appeal Re-work Cost"
-        }
+    active_conditions = [c for c in conditions if _is_active(c)]
+    recent_observation = _latest(observations)
+    broken = _broken_references(medications + procedures + observations, repository)
 
-    # 2. Marcus Thorne: Emergency Triple CABG Revascularization
-    if patient_id == "PAT-THORNE-02":
-        criteria = [
-            {
-                "id": "CRIT-ACS-STEMI",
-                "name": "Documented Acute Coronary Emergency (Anteroseptal STEMI)",
-                "status": "MET",
-                "detail": "Confirmed via Condition/COND-THORNE-01 (SNOMED: 401303003)",
-                "evidence": {"resourceType": "Condition", "id": "COND-THORNE-01"}
-            },
-            {
-                "id": "CRIT-TROP-ELEV",
-                "name": "Serial Myocardial Biomarker Curve (High-Sensitivity Troponin I)",
-                "status": "MET",
-                "detail": "Serial Troponin I elevation curve verified (Peak 18.20 ng/mL vs normal <0.04)",
-                "evidence": {"resourceType": "Observation", "id": "OBS-THORNE-TROP-2"}
-            },
-            {
-                "id": "CRIT-IMAGING-CONF",
-                "name": "Diagnostic Imaging / Pre-op Echocardiogram Documentation",
-                "status": "MET",
-                "detail": "Echocardiogram diagnostic report with left ventricular EF documented",
-                "evidence": {"resourceType": "DiagnosticReport", "id": "DIAG-THORNE-ECHO"}
-            },
-            {
-                "id": "CRIT-SURG-INDICATION",
-                "name": "Inpatient Surgical Procedure Documentation",
-                "status": "MET",
-                "detail": "Triple CABG revascularization protocol documented in Procedure/PROC-THORNE-CABG",
-                "evidence": {"resourceType": "Procedure", "id": "PROC-THORNE-CABG"}
-            }
-        ]
-        return {
-            "patientId": patient_id,
-            "status": "APPROVED",
-            "procedure": "Inpatient Coronary Artery Bypass Graft (Triple CABG)",
-            "ruleId": "Da Vinci PAS #PAS-CARD-09",
-            "summary": "Medical Necessity Fully Established. Serial troponin biomarkers, echocardiogram findings, and surgical documentation satisfy Milliman Care Guidelines (MCG).",
-            "approvalReadinessScore": 100,
-            "criteria": criteria,
-            "estimatedSavings": "Immediate",
-            "denialRiskAvoided": "$48,500 Inpatient Claim Denial"
-        }
+    criteria: List[Dict[str, Any]] = []
 
-    # 3. Sofia Chen: Pediatric Pulmonary Controller
-    if patient_id == "PAT-CHEN-03":
-        criteria = [
-            {
-                "id": "CRIT-ASTHMA-DX",
-                "name": "Documented Pediatric Persistent Asthma",
-                "status": "MET",
-                "detail": "Documented in Condition/COND-CHEN-01 (SNOMED: 195967001)",
-                "evidence": {"resourceType": "Condition", "id": "COND-CHEN-01"}
-            },
-            {
-                "id": "CRIT-SPIROMETRY",
-                "name": "Objective Pulmonary Function / Spirometry Testing",
-                "status": "MET",
-                "detail": "FEV1 1.78 L (76% of predicted) documented in Observation/OBS-CHEN-PFT",
-                "evidence": {"resourceType": "Observation", "id": "OBS-CHEN-PFT"}
-            },
-            {
-                "id": "CRIT-CONTROLLER-RX",
-                "name": "Active Inhaler Formulation with Complete Sig",
-                "status": "MET",
-                "detail": "Albuterol HFA metered dose inhaler verified with practitioner attribution",
-                "evidence": {"resourceType": "MedicationRequest", "id": "MED-CHEN-01"}
-            }
-        ]
-        return {
-            "patientId": patient_id,
-            "status": "APPROVED",
-            "procedure": "Pediatric Asthma Specialty Controller & Rescue Inhaler",
-            "ruleId": "Da Vinci DTR #DTR-PEDS-PULM",
-            "summary": "Full Clinical Documentation Verified. Spirometric impairment and clinical diagnosis satisfy pediatric respiratory coverage requirements.",
-            "approvalReadinessScore": 100,
-            "criteria": criteria,
-            "estimatedSavings": "$1,120/yr",
-            "denialRiskAvoided": "$185 Denial Re-submission"
-        }
-
-    # 4. Anomaly Cohort: Broken Attribution
-    if patient_id == "PAT-ANOMALY-05" or has_broken_prac:
-        criteria = [
-            {
-                "id": "CRIT-INDICATION",
-                "name": "Clinical Indication Documented",
-                "status": "MET",
-                "detail": "Condition resource exists in cohort record",
-                "evidence": conditions[0] if conditions else None
-            },
-            {
-                "id": "CRIT-PROVIDER-AUTH",
-                "name": "Valid Prescribing Practitioner Attribution (NPI/Licensure)",
-                "status": "UNMET",
-                "detail": "Medication references missing Practitioner/PRAC-UNKNOWN-99. Authorship cannot be authenticated.",
-                "evidence": None
-            },
-            {
-                "id": "CRIT-TEMPORAL-ALIGN",
-                "name": "Chronological Encounter & Observation Alignment",
-                "status": "UNMET",
-                "detail": "Observation timestamp precedes admission encounter period by 26 days.",
-                "evidence": None
-            },
-            {
-                "id": "CRIT-IDENTITY-INTEGRITY",
-                "name": "Single Logical Resource Identity (No Duplicate Keys)",
-                "status": "UNMET",
-                "detail": "Conflicting duplicate logical resource ID detected in bundle stream.",
-                "evidence": None
-            }
-        ]
-        return {
-            "patientId": patient_id,
-            "status": "DENIED",
-            "procedure": "Maintenance Antihyperglycemic Therapy (Metformin ER)",
-            "ruleId": "CMS-0057-F Interoperability Protocol",
-            "summary": "Prior Authorization Automatically Denied: Dangling practitioner reference and temporal inversions violate CMS-0057-F data integrity mandates.",
-            "approvalReadinessScore": 25,
-            "criteria": criteria,
-            "estimatedSavings": "$0",
-            "denialRiskAvoided": "High Risk of Payer Audit Penalty"
-        }
-
-    # Fallback / General evaluation for arbitrary imported cohorts
-    total_crit = 3
-    met_count = 0
-    gen_criteria = []
-
-    if conditions:
-        met_count += 1
-        gen_criteria.append({
-            "id": "GEN-COND",
-            "name": "Documented Clinical Diagnosis",
+    if active_conditions:
+        cond = active_conditions[0]
+        criteria.append({
+            "id": "CRIT-INDICATION",
+            "name": "An active diagnosis is recorded",
             "status": "MET",
-            "detail": f"Documented via Condition/{conditions[0].get('id')}",
-            "evidence": conditions[0]
+            "detail": f"{_concept_text(cond.get('code', {}))} ({', '.join(_concept_codes(cond.get('code', {}))) or 'no code'})",
+            "evidence": {"resourceType": "Condition", "id": cond.get("id")},
         })
     else:
-        gen_criteria.append({
-            "id": "GEN-COND",
-            "name": "Documented Clinical Diagnosis",
+        criteria.append({
+            "id": "CRIT-INDICATION",
+            "name": "An active diagnosis is recorded",
             "status": "UNMET",
-            "detail": "No active Condition resources found for patient.",
-            "evidence": None
+            "detail": "No condition with an active clinical status is on file.",
+            "evidence": None,
         })
 
-    if observations:
-        met_count += 1
-        gen_criteria.append({
-            "id": "GEN-OBS",
-            "name": "Supporting Objective Laboratory / Diagnostic Findings",
+    if recent_observation:
+        value = recent_observation.get("valueQuantity", {})
+        shown = f"{value.get('value')} {value.get('unit', '')}".strip() if value else "recorded"
+        criteria.append({
+            "id": "CRIT-OBJECTIVE",
+            "name": "An objective test result supports the diagnosis",
             "status": "MET",
-            "detail": f"{len(observations)} observation records found in longitudinal trajectory.",
-            "evidence": observations[0]
+            "detail": f"{_concept_text(recent_observation.get('code', {}))}: {shown} on {_when(recent_observation)[:10]}",
+            "evidence": {"resourceType": "Observation", "id": recent_observation.get("id")},
         })
     else:
-        gen_criteria.append({
-            "id": "GEN-OBS",
-            "name": "Supporting Objective Laboratory / Diagnostic Findings",
+        criteria.append({
+            "id": "CRIT-OBJECTIVE",
+            "name": "An objective test result supports the diagnosis",
             "status": "UNMET",
-            "detail": "No laboratory or diagnostic findings linked to patient.",
-            "evidence": None
+            "detail": "No observation is linked to this patient.",
+            "evidence": None,
         })
 
-    if not has_broken_prac and medications:
-        met_count += 1
-        gen_criteria.append({
-            "id": "GEN-AUTH",
-            "name": "Referential Provider Attribution",
+    if len(medications) > 1 or procedures:
+        criteria.append({
+            "id": "CRIT-PRIOR-CARE",
+            "name": "Earlier treatment is documented",
             "status": "MET",
-            "detail": "All active medication orders resolve to authenticated providers.",
-            "evidence": medications[0]
+            "detail": f"{len(medications)} medication order(s) and {len(procedures)} procedure(s) on file.",
+            "evidence": {"resourceType": "MedicationRequest", "id": (medications[0].get("id") if medications else None)},
         })
     else:
-        gen_criteria.append({
-            "id": "GEN-AUTH",
-            "name": "Referential Provider Attribution",
+        criteria.append({
+            "id": "CRIT-PRIOR-CARE",
+            "name": "Earlier treatment is documented",
             "status": "UNMET",
-            "detail": "Prescription records contain broken or unverified practitioner foreign keys.",
-            "evidence": None
+            "detail": "Nothing earlier than the current request is on file, so step therapy cannot be shown.",
+            "evidence": None,
         })
 
-    score = int((met_count / total_crit) * 100)
-    status = "APPROVED" if score == 100 else ("REVIEW_REQUIRED" if score >= 50 else "DENIED")
+    if broken:
+        criteria.append({
+            "id": "CRIT-ATTRIBUTION",
+            "name": "Every prescriber and encounter reference resolves",
+            "status": "UNMET",
+            "detail": f"{len(broken)} reference(s) point at records that are not in the bundle: {broken[0]}",
+            "evidence": None,
+        })
+    else:
+        criteria.append({
+            "id": "CRIT-ATTRIBUTION",
+            "name": "Every prescriber and encounter reference resolves",
+            "status": "MET",
+            "detail": "All prescriber and encounter references resolve to records in the bundle.",
+            "evidence": None,
+        })
+
+    missing_status = [c for c in conditions if not _concept_codes(c.get("clinicalStatus", {}))]
+    if missing_status:
+        criteria.append({
+            "id": "CRIT-COMPLETE",
+            "name": "Records carry the fields a payer requires",
+            "status": "UNMET",
+            "detail": f"{len(missing_status)} condition(s) have no clinical status, for example Condition/{missing_status[0].get('id')}.",
+            "evidence": None,
+        })
+    else:
+        criteria.append({
+            "id": "CRIT-COMPLETE",
+            "name": "Records carry the fields a payer requires",
+            "status": "MET",
+            "detail": "Every condition carries a clinical status.",
+            "evidence": None,
+        })
+
+    met = sum(1 for c in criteria if c["status"] == "MET")
+    score = round(100 * met / len(criteria))
+    if met == len(criteria):
+        status = "READY_TO_SUBMIT"
+    elif score >= 60:
+        status = "REVIEW_REQUIRED"
+    else:
+        status = "NOT_READY"
 
     return {
         "patientId": patient_id,
         "status": status,
-        "procedure": "Ambulatory Clinical Care Authorization",
-        "ruleId": "Da Vinci DTR Standard Criteria",
-        "summary": f"Prior authorization evaluation: {met_count}/{total_crit} standard criteria satisfied ({score}% readiness).",
+        "procedure": service,
+        "serviceEvidence": (
+            {"resourceType": service_resource.get("resourceType"), "id": service_resource.get("id")}
+            if service_resource else None
+        ),
+        "ruleId": "Da Vinci DTR documentation check",
+        "summary": f"{met} of {len(criteria)} documentation criteria are met from this patient's records.",
         "approvalReadinessScore": score,
-        "criteria": gen_criteria,
-        "estimatedSavings": "$1,450/yr" if status == "APPROVED" else "$0",
-        "denialRiskAvoided": "$250 Verification Cost"
+        "criteria": criteria,
+        "costImpact": None,
+        "costImpactNote": "This prototype holds no payer contract or fee data, so no money figure is calculated.",
     }
 
 
 def evaluate_hcc_and_hedis_gaps(patient_id: str, repository) -> Dict[str, Any]:
     """
-    Evaluates Longitudinal HCC (Hierarchical Condition Category) Risk Adjustment Recapture
-    and HEDIS (Healthcare Effectiveness Data and Information Set) quality screening gaps.
+    Reports which recorded conditions map to a CMS-HCC category and when each was
+    last documented, plus three HEDIS measures worked out from the test results.
+
+    Risk-adjustment payment weights are not modelled: they depend on the plan's
+    contract, which this prototype does not hold.
     """
+    import datetime
+
     conditions = repository.list_resources(resource_type="Condition", patient_id=patient_id)
     observations = repository.list_resources(resource_type="Observation", patient_id=patient_id)
+    medications = repository.list_resources(resource_type="MedicationRequest", patient_id=patient_id)
     encounters = repository.list_resources(resource_type="Encounter", patient_id=patient_id)
 
-    hcc_findings = []
-    hedis_gaps = []
+    # "Current" means the latest year this patient has any record for, so the
+    # answer does not change with today's date.
+    all_dates = [d for d in (_as_date(_when(r)) for r in conditions + observations + encounters) if d]
+    reference_date = max(all_dates) if all_dates else datetime.date.today()
 
-    # Check for Diabetes & Diabetic Nephropathy in Eleanor Vance
-    if patient_id == "PAT-VANCE-01":
+    hcc_findings: List[Dict[str, Any]] = []
+    for cond in conditions:
+        codes = _concept_codes(cond.get("code", {}))
+        icd = next((c for c in codes if c[:3] in HCC_MAP), None)
+        category, description = HCC_MAP.get(icd[:3], (None, None)) if icd else (None, None)
+        # The most recent encounter that documents this condition sets the date.
+        documented = _as_date(_when(cond))
+        age_days = (reference_date - documented).days if documented else None
         hcc_findings.append({
-            "code": "E11.22",
-            "hccCategory": "HCC 18",
-            "description": "Type 2 Diabetes with Diabetic Chronic Kidney Disease",
-            "priorYearDocumented": "2024 (ENC-VANCE-2024-04)",
-            "currentYearStatus": "RECAPTURED",
-            "rafWeight": 0.302,
-            "estimatedCapitationValue": "$3,240 / year",
-            "action": "Recaptured in 2025 Encounter ENC-VANCE-2025-05. Audit trail secured."
-        })
-        hcc_findings.append({
-            "code": "I12.9",
-            "hccCategory": "HCC 136",
-            "description": "Hypertensive Chronic Kidney Disease, Stage 3",
-            "priorYearDocumented": "2023 (ENC-VANCE-2023-03)",
-            "currentYearStatus": "PERSISTENT_CODED",
-            "rafWeight": 0.237,
-            "estimatedCapitationValue": "$2,540 / year",
-            "action": "Consistent with annual nephrology and cardiology follow-up."
+            "code": icd or (codes[0] if codes else "no code"),
+            "hccCategory": category or "Not in this prototype's HCC map",
+            "description": description or _concept_text(cond.get("code", {})),
+            "lastDocumented": documented.isoformat() if documented else "unknown",
+            "currentYearStatus": (
+                "DOCUMENTED_THIS_YEAR" if age_days is not None and age_days <= 365
+                else "NEEDS_REDOCUMENTATION" if age_days is not None
+                else "DATE_MISSING"
+            ),
+            "clinicalStatus": (_concept_codes(cond.get("clinicalStatus", {})) or ["missing"])[0],
+            "rafWeight": None,
+            "estimatedCapitationValue": None,
+            "action": (
+                "Re-document at the next visit to keep the category current."
+                if age_days is not None and age_days > 365
+                else "No action: documented within the last 12 months."
+            ),
+            "evidence": {"resourceType": "Condition", "id": cond.get("id")},
         })
 
+    hedis_gaps: List[Dict[str, Any]] = []
+
+    def within_year(resources: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        recent = [r for r in resources if _as_date(_when(r)) and (reference_date - _as_date(_when(r))).days <= 365]
+        return _latest(recent)
+
+    has_diabetes = any(
+        any(code.startswith("E11") for code in _concept_codes(c.get("code", {}))) for c in conditions
+    )
+    if has_diabetes:
+        a1cs = _observations_with(observations, "4548-4")
+        recent_a1c = within_year(a1cs)
+        if recent_a1c:
+            value = recent_a1c.get("valueQuantity", {}).get("value")
+            hedis_gaps.append({
+                "measureId": "HBD",
+                "measureName": "Glycemic status assessment for patients with diabetes",
+                "status": "COMPLIANT" if value is not None and value <= 9.0 else "NON_COMPLIANT",
+                # The measure asks whether the test was done and whether control is poor (>9%).
+                "detail": (
+                    f"HbA1c {value}% on {_when(recent_a1c)[:10]} (Observation/{recent_a1c.get('id')}). "
+                    f"The measure counts above 9.0% as poor control."
+                ),
+                "evidence": {"resourceType": "Observation", "id": recent_a1c.get("id")},
+            })
+        else:
+            hedis_gaps.append({
+                "measureId": "HBD",
+                "measureName": "Glycemic status assessment for patients with diabetes",
+                "status": "GAP",
+                "detail": "No HbA1c result in the 12 months before the latest record.",
+                "evidence": None,
+            })
+
+        egfr = within_year(_observations_with(observations, "33914-3"))
+        uacr = within_year(_observations_with(observations, "14959-1"))
         hedis_gaps.append({
             "measureId": "KED",
-            "measureName": "Kidney Health Evaluation for Patients with Diabetes",
-            "status": "COMPLIANT",
-            "detail": "Both eGFR (Observation/OBS-VANCE-EGFR-2) and Urine Albumin-Creatinine Ratio (Observation/OBS-VANCE-UACR) completed within 12 months.",
-            "qualityScoreImpact": "+0.4 Stars"
-        })
-        hedis_gaps.append({
-            "measureId": "HBD",
-            "measureName": "Glycemic Status Assessment for Patients with Diabetes (HbA1c)",
-            "status": "COMPLIANT",
-            "detail": "HbA1c test completed (Observation/OBS-VANCE-A1C-1), result 7.0% meets optimal threshold.",
-            "qualityScoreImpact": "+0.5 Stars"
+            "measureName": "Kidney health evaluation for patients with diabetes",
+            "status": "COMPLIANT" if egfr and uacr else "GAP",
+            "detail": (
+                f"eGFR {'found' if egfr else 'missing'}, urine albumin-creatinine ratio "
+                f"{'found' if uacr else 'missing'} within 12 months. The measure needs both."
+            ),
+            "evidence": {"resourceType": "Observation", "id": egfr.get("id")} if egfr else None,
         })
 
-    elif patient_id == "PAT-THORNE-02":
-        hcc_findings.append({
-            "code": "I21.09",
-            "hccCategory": "HCC 86",
-            "description": "Acute Myocardial Infarction / STEMI",
-            "priorYearDocumented": "2024 (Inpatient Admission)",
-            "currentYearStatus": "TRANSITIONED_TO_CAD",
-            "rafWeight": 0.412,
-            "estimatedCapitationValue": "$4,420 / year",
-            "action": "Post-CABG recovery monitoring active. Subsequent year requires chronic ischemic CAD recapture (HCC 88)."
-        })
+    has_cvd = any(
+        any(code.startswith(("I21", "I25")) for code in _concept_codes(c.get("code", {}))) for c in conditions
+    )
+    if has_cvd:
+        statin = next(
+            (m for m in medications
+             if any(word in _concept_text(m.get("medicationCodeableConcept", {})).lower()
+                    for word in ("statin", "atorvastatin", "rosuvastatin", "simvastatin", "pravastatin"))),
+            None,
+        )
         hedis_gaps.append({
             "measureId": "SPC",
-            "measureName": "Statin Therapy for Patients with Cardiovascular Disease",
-            "status": "COMPLIANT",
-            "detail": "High-intensity Atorvastatin 80mg therapy initiated post-CABG.",
-            "qualityScoreImpact": "+0.5 Stars"
+            "measureName": "Statin therapy for patients with cardiovascular disease",
+            "status": "COMPLIANT" if statin else "GAP",
+            "detail": (
+                f"{_concept_text(statin.get('medicationCodeableConcept', {}))} is prescribed."
+                if statin else "No statin prescription is on file for a patient with cardiovascular disease."
+            ),
+            "evidence": {"resourceType": "MedicationRequest", "id": statin.get("id")} if statin else None,
         })
 
-    elif patient_id == "PAT-ANOMALY-05":
-        hcc_findings.append({
-            "code": "E11.9",
-            "hccCategory": "HCC 19",
-            "description": "Type 2 Diabetes Mellitus without Complications",
-            "priorYearDocumented": "Unknown",
-            "currentYearStatus": "UNCONFIRMED_AUDIT_RISK",
-            "rafWeight": 0.105,
-            "estimatedCapitationValue": "$1,120 / year (AT RISK)",
-            "action": "Clinical status attribute missing on Condition resource. Fails CMS RADV audit documentation standards."
-        })
+    if not hedis_gaps:
         hedis_gaps.append({
-            "measureId": "KED",
-            "measureName": "Annual Kidney Health Evaluation",
-            "status": "NON_COMPLIANT",
-            "detail": "Zero nephropathy screening observations documented within 365 days.",
-            "qualityScoreImpact": "-0.3 Stars"
+            "measureId": "NONE",
+            "measureName": "No measure in this prototype applies",
+            "status": "NOT_APPLICABLE",
+            "detail": "This patient has no condition that triggers one of the three measures implemented here.",
+            "evidence": None,
         })
 
-    else:
-        # Generic baseline for other patients
-        for cond in conditions:
-            concept = cond.get("code", {})
-            text = concept.get("text") or "Chronic Health Condition"
-            hcc_findings.append({
-                "code": (concept.get("coding", [{}])[0].get("code", "ICD-10")),
-                "hccCategory": "HCC Standard",
-                "description": text,
-                "priorYearDocumented": "Longitudinal History",
-                "currentYearStatus": "DOCUMENTED",
-                "rafWeight": 0.150,
-                "estimatedCapitationValue": "$1,600 / year",
-                "action": "Documented in active clinical encounter."
-            })
-        hedis_gaps.append({
-            "measureId": "PPR",
-            "measureName": "Primary Care Preventive Screenings",
-            "status": "MONITORED",
-            "detail": "Routine ambulatory follow-up active.",
-            "qualityScoreImpact": "Neutral"
-        })
-
-    total_raf = sum(f.get("rafWeight", 0.0) for f in hcc_findings)
-    total_val = sum(int(f.get("estimatedCapitationValue", "$0").split("$")[1].split()[0].replace(",", "")) for f in hcc_findings if "$" in f.get("estimatedCapitationValue", ""))
-
+    mapped = [f for f in hcc_findings if f["hccCategory"].startswith("HCC")]
     return {
         "patientId": patient_id,
-        "totalHccCount": len(hcc_findings),
-        "totalRafWeight": round(total_raf, 3),
-        "estimatedAnnualCapitation": f"${total_val:,}",
+        "referenceDate": reference_date.isoformat(),
+        "totalHccCount": len(mapped),
+        "unmappedConditionCount": len(hcc_findings) - len(mapped),
+        "totalRafWeight": None,
+        "estimatedAnnualCapitation": None,
+        "paymentNote": "Risk-adjustment weights and capitation depend on a plan contract this prototype does not hold, so no figure is shown.",
         "hccFindings": hcc_findings,
-        "hedisGaps": hedis_gaps
+        "hedisGaps": hedis_gaps,
     }
 
 
 def evaluate_medication_reconciliation(patient_id: str, repository) -> Dict[str, Any]:
     """
-    Evaluates Medication Reconciliation, Polypharmacy, and Proportion of Days Covered (PDC)
-    for CMS Star Ratings medication adherence.
+    Lists the patient's medication orders and resolves each prescriber.
+
+    Proportion of days covered needs pharmacy refill claims. This prototype's
+    bundle holds none, so adherence is reported as unavailable rather than
+    filled in with a number.
     """
     medications = repository.list_resources(resource_type="MedicationRequest", patient_id=patient_id)
-    
-    med_list = []
-    adherence_scores = []
-    
+
+    med_list: List[Dict[str, Any]] = []
     for med in medications:
         concept = med.get("medicationCodeableConcept", {})
-        display = concept.get("text") or (concept.get("coding", [{}])[0].get("display", "Prescribed Medication"))
-        status = med.get("status", "active")
-        intent = med.get("intent", "order")
-        
-        # Calculate simulated PDC based on standard supply and frequency
-        # In real-world this uses refill claims; here it computes adherence from longitudinal records
-        is_adherent = True
-        pdc = 92  # 92% adherence baseline for Eleanor Vance / Marcus Thorne
-        if "ANOMALY" in med.get("id", ""):
-            pdc = 48
-            is_adherent = False
-            
+        ref = (med.get("requester") or {}).get("reference", "")
+        prescriber = "Not recorded"
+        prescriber_resolves = False
+        if ref.startswith("Practitioner/"):
+            practitioner = repository.get_resource("Practitioner", ref.split("/", 1)[1])
+            if practitioner:
+                prescriber_resolves = True
+                names = practitioner.get("name") or [{}]
+                prescriber = (
+                    f"{' '.join(names[0].get('prefix', []))} {' '.join(names[0].get('given', []))} "
+                    f"{names[0].get('family', '')}"
+                ).strip()
+            else:
+                prescriber = f"{ref} (not in the bundle)"
+
         med_list.append({
             "id": med.get("id"),
-            "display": display,
-            "status": status,
-            "intent": intent,
-            "requester": (med.get("requester") or {}).get("display", "Verified Prescriber"),
-            "pdcPercentage": pdc,
-            "adherent": is_adherent
+            "display": _concept_text(concept) or "Medication order",
+            "status": med.get("status", "unknown"),
+            "intent": med.get("intent", "unknown"),
+            "authoredOn": _when(med)[:10],
+            "dosage": (med.get("dosageInstruction") or [{}])[0].get("text", "No dose text recorded"),
+            "requester": prescriber,
+            "requesterResolves": prescriber_resolves,
+            # Refill claims are what PDC is calculated from, and there are none here.
+            "pdcPercentage": None,
         })
-        adherence_scores.append(pdc)
 
-    avg_pdc = int(sum(adherence_scores) / len(adherence_scores)) if adherence_scores else 0
-    star_rating = "5.0 Stars" if avg_pdc >= 80 else ("3.5 Stars" if avg_pdc >= 70 else "2.0 Stars (Intervention Needed)")
-
+    active = [m for m in med_list if m["status"] == "active"]
     return {
         "patientId": patient_id,
-        "totalActivePrescriptions": len(med_list),
-        "overallPdcAdherence": f"{avg_pdc}%",
-        "cmsStarRatingAdherence": star_rating,
-        "polypharmacyAlert": len(med_list) >= 4,
-        "medications": med_list
+        "totalActivePrescriptions": len(active),
+        "totalPrescriptions": len(med_list),
+        "overallPdcAdherence": None,
+        "adherenceNote": "Proportion of days covered is calculated from pharmacy refill claims, which this synthetic bundle does not contain.",
+        "cmsStarRatingAdherence": None,
+        "polypharmacyAlert": len(active) >= 4,
+        "unresolvedPrescribers": [m["id"] for m in med_list if not m["requesterResolves"]],
+        "medications": med_list,
     }
-

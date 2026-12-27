@@ -24,6 +24,13 @@ import { api } from '../api';
 
 export default function EhrSimulator({ onSelectResource, setCurrentTab, selectedPatientId = 'PAT-VANCE-01' }) {
   const [patientId, setPatientId] = useState(selectedPatientId);
+  // The cohort as the bundle holds it, so this screen can never show a patient who is not there.
+  const [patients, setPatients] = useState([]);
+  useEffect(() => {
+    api.getPatients()
+      .then(list => setPatients(list || []))
+      .catch(() => {});
+  }, []);
   const [ehrTheme, setEhrTheme] = useState('epic'); // 'epic' | 'cerner'
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'chart' | 'json'
   const [patientCards, setPatientCards] = useState([]);
@@ -97,24 +104,18 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
 
   const isEpic = ehrTheme === 'epic';
 
-  const patientDemographics = patientId === 'PAT-THORNE-02' ? {
-    name: 'Arthur Thorne',
-    mrn: 'MRN-7840129',
-    dob: '1960-03-24 (Age 64)',
-    sex: 'Male',
-    location: 'Cardiovascular ICU (Bed 4A)',
-    attending: 'Dr. Sarah Lin, MD (Cardiothoracic Surgery)',
-    allergies: 'Penicillin (Anaphylaxis)',
-    code: 'FULL CODE'
-  } : {
-    name: 'Harold Vance',
-    mrn: 'MRN-1002384',
-    dob: '1966-04-12 (Age 58)',
-    sex: 'Male',
-    location: 'Endocrinology & Renal Ambulatory Clinic',
-    attending: 'Dr. Evelyn Reed, MD (Internal Medicine)',
-    allergies: 'No Known Drug Allergies (NKDA)',
-    code: 'FULL CODE'
+  // Read from the loaded patient record. Anything the record does not hold says so,
+  // rather than borrowing a name, a ward or an allergy from nowhere.
+  const current = patients.find(p => p.id === patientId);
+  const patientDemographics = {
+    name: current?.name || patientId,
+    mrn: current?.mrn || 'Not recorded',
+    dob: current?.birthDate || 'Not recorded',
+    sex: current?.gender ? current.gender[0].toUpperCase() + current.gender.slice(1) : 'Not recorded',
+    location: current?.managingOrg || 'Not recorded',
+    attending: 'Not recorded in this bundle',
+    allergies: 'No allergy records in this bundle',
+    code: 'Not recorded'
   };
 
   return (
@@ -223,8 +224,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
               cursor: 'pointer'
             }}
           >
-            <option value="PAT-VANCE-01">Harold Vance (T2D + CKD 3b)</option>
-            <option value="PAT-THORNE-02">Arthur Thorne (Post-STEMI CABG)</option>
+            {patients.map(p => (
+              <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
+            ))}
           </select>
         </div>
       </div>

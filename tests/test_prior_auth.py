@@ -21,44 +21,60 @@ class TestPriorAuthAndEnterpriseCDS(unittest.TestCase):
         cls.repo = cls.service.repo
 
     def test_eleanor_vance_prior_auth_approval(self):
-        """Eleanor Vance should meet all 5 Da Vinci DTR criteria for SGLT2 therapy."""
+        """Eleanor Vance's records carry every documentation item the check asks for."""
         res = evaluate_prior_auth_readiness("PAT-VANCE-01", self.repo)
-        self.assertEqual(res["status"], "APPROVED")
+        self.assertEqual(res["status"], "READY_TO_SUBMIT")
         self.assertEqual(res["approvalReadinessScore"], 100)
         self.assertGreater(len(res["criteria"]), 3)
         for crit in res["criteria"]:
             self.assertEqual(crit["status"], "MET")
-        self.assertIn("$", res["estimatedSavings"])
+        # Every criterion must point at a record, or say plainly that it has none.
+        for crit in res["criteria"]:
+            if crit["evidence"]:
+                self.assertIn("id", crit["evidence"])
+        # No money figure is invented from data the prototype does not hold.
+        self.assertIsNone(res["costImpact"])
 
     def test_marcus_thorne_surgical_prior_auth(self):
-        """Marcus Thorne acute myocardial revascularization CABG should pass MCG / PAS criteria."""
+        """Marcus Thorne's check names his own most recent order, read from the record."""
         res = evaluate_prior_auth_readiness("PAT-THORNE-02", self.repo)
-        self.assertEqual(res["status"], "APPROVED")
-        self.assertEqual(res["approvalReadinessScore"], 100)
-        self.assertIn("CABG", res["procedure"])
+        self.assertEqual(res["status"], "READY_TO_SUBMIT")
+        self.assertIn("Atorvastatin", res["procedure"])
+        self.assertEqual(res["serviceEvidence"]["id"], "MED-THORNE-ATORVASTATIN")
 
     def test_anomaly_cohort_prior_auth_denial(self):
         """Anomaly cohort with missing practitioner reference must be DENIED."""
         res = evaluate_prior_auth_readiness("PAT-ANOMALY-05", self.repo)
-        self.assertEqual(res["status"], "DENIED")
+        self.assertEqual(res["status"], "NOT_READY")
         self.assertLessEqual(res["approvalReadinessScore"], 50)
-        unmet = [c for c in res["criteria"] if c["status"] == "UNMET"]
-        self.assertGreater(len(unmet), 0)
+        unmet = [c["id"] for c in res["criteria"] if c["status"] == "UNMET"]
+        # The broken prescriber reference and the condition with no status must both show.
+        self.assertIn("CRIT-ATTRIBUTION", unmet)
+        self.assertIn("CRIT-COMPLETE", unmet)
 
     def test_hcc_and_hedis_recapture_vance(self):
         """Eleanor Vance should have active HCC recapture and compliant HEDIS measures."""
         res = evaluate_hcc_and_hedis_gaps("PAT-VANCE-01", self.repo)
         self.assertGreater(res["totalHccCount"], 0)
-        self.assertGreater(res["totalRafWeight"], 0.0)
-        self.assertIn("$", res["estimatedAnnualCapitation"])
-        self.assertGreater(len(res["hedisGaps"]), 0)
+        # Payment weights depend on a contract this prototype does not hold.
+        self.assertIsNone(res["totalRafWeight"])
+        self.assertIsNone(res["estimatedAnnualCapitation"])
+        measures = {g["measureId"]: g for g in res["hedisGaps"]}
+        # Her latest HbA1c is 7.0% and she has both kidney tests, so both measures pass.
+        self.assertEqual(measures["HBD"]["status"], "COMPLIANT")
+        self.assertEqual(measures["KED"]["status"], "COMPLIANT")
 
     def test_medication_reconciliation_vance(self):
         """Verify medication reconciliation and PDC adherence score."""
         res = evaluate_medication_reconciliation("PAT-VANCE-01", self.repo)
         self.assertGreater(res["totalActivePrescriptions"], 0)
-        self.assertIn("%", res["overallPdcAdherence"])
-        self.assertIn("Stars", res["cmsStarRatingAdherence"])
+        # There are no refill claims in the bundle, so adherence is not calculable.
+        self.assertIsNone(res["overallPdcAdherence"])
+        self.assertIsNone(res["cmsStarRatingAdherence"])
+        self.assertIn("refill claims", res["adherenceNote"])
+        self.assertEqual(res["unresolvedPrescribers"], [])
+        # Prescribers are resolved from the Practitioner records, not assumed.
+        self.assertTrue(any("Jenkins" in m["requester"] for m in res["medications"]))
 
     def test_prior_auth_api_endpoint(self):
         """Verify GET /api/patient/{id}/prior-auth-readiness responds with 200."""
@@ -67,7 +83,7 @@ class TestPriorAuthAndEnterpriseCDS(unittest.TestCase):
         res = asyncio.run(self.service.api_get_patient_prior_auth_readiness(req))
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.body.decode("utf-8"))
-        self.assertEqual(data["status"], "APPROVED")
+        self.assertEqual(data["status"], "READY_TO_SUBMIT")
 
     def test_chaos_scenarios_catalog(self):
         """Verify chaos scenarios returns dictionary of real-world glitches."""
@@ -88,6 +104,14 @@ class TestPriorAuthAndEnterpriseCDS(unittest.TestCase):
         eligible_pids = [p["patientId"] for p in t1["eligiblePatients"]]
         self.assertIn("PAT-VANCE-01", eligible_pids)
         self.assertNotIn("PAT-THORNE-02", eligible_pids)
+        # Each decision must carry the record that produced it.
+        vance = next(p for p in t1["eligiblePatients"] if p["patientId"] == "PAT-VANCE-01")
+        self.assertTrue(all(c["met"] for c in vance["inclusion"]))
+        self.assertTrue(all(c["reason"] for c in vance["inclusion"]))
+        thorne = next(p for p in t1["excludedPatients"] if p["patientId"] == "PAT-THORNE-02")
+        self.assertTrue(
+            any(not c["met"] for c in thorne["inclusion"]) or any(c["triggered"] for c in thorne["exclusion"])
+        )
 
 
 if __name__ == "__main__":

@@ -138,8 +138,8 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
               cursor: 'pointer'
             }}
           >
-            <option value="PAT-VANCE-01">Harold Vance (T2D, CKD 3b)</option>
-            <option value="PAT-THORNE-02">Arthur Thorne (Acute STEMI, CABG)</option>
+            <option value="PAT-VANCE-01">Eleanor Rose Vance (PAT-VANCE-01)</option>
+            <option value="PAT-THORNE-02">Marcus Anthony Thorne (PAT-THORNE-02)</option>
           </select>
         </div>
       </div>

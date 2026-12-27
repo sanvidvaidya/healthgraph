@@ -608,7 +608,8 @@ class HealthGraphService:
             benchmark_pmpm=benchmark_pmpm,
             hcc_recapture_lift=hcc_recapture_lift,
             hedis_star_rating=hedis_star_rating,
-            ed_reduction_pct=ed_reduction_pct
+            ed_reduction_pct=ed_reduction_pct,
+            repository=self.repo
         )
         return JSONResponse(result)
 
@@ -1052,14 +1053,67 @@ class HealthGraphService:
             "supported_genes": list(CPIC_RULES.keys())
         })
 
+    def patient_display_name(self, patient_id: str) -> str:
+        """The patient's name as the record states it, never a stand-in from another patient."""
+        patient = self.repo.get_resource("Patient", patient_id)
+        names = (patient or {}).get("name") or []
+        if names:
+            n = names[0]
+            full = f"{' '.join(n.get('given', []))} {n.get('family', '')}".strip()
+            if full:
+                return full
+        return patient_id
+
     async def api_get_patient_pgx_profile(self, request: Request) -> JSONResponse:
         """GET /api/pgx/profile/{id} - Return patient pharmacogenomic profile."""
+        from healthgraph.core.pharmacogenomics import CPIC_RULES
+
         patient_id = request.path_params.get("id") or request.query_params.get("patient_id")
         if not patient_id:
             return JSONResponse({"error": "patient_id required"}, status_code=400)
 
         profile = self.pgx_engine.extract_patient_pgx_profile(patient_id)
+        # Alerts raised by what the patient is actually taking today.
+        alerts = self.pgx_engine.evaluate_pgx_safety(patient_id=patient_id)
+        by_gene: Dict[str, List[Dict[str, str]]] = {}
+        for a in alerts:
+            by_gene.setdefault(a.gene, []).append({
+                "drug": a.drug_name,
+                "severity": a.severity,
+                "recommendation": a.recommendation,
+            })
+
+        def implication(gp) -> str:
+            actions = CPIC_RULES.get(gp.gene, {}).get("phenotype_actions", {})
+            for key, action in actions.items():
+                if key.lower() in gp.phenotype.lower() or gp.phenotype.lower() in key.lower():
+                    return action["clinical_risk"]
+            return "No CPIC Level A or B dosing change is indicated for this result."
+
+        genes_in_catalog = len(CPIC_RULES)
+        genes_held = len({gp.gene for gp in profile})
+        variants = [
+            {
+                "gene": gp.gene,
+                "diplotype": gp.diplotype,
+                "phenotype": gp.phenotype,
+                "activityScore": gp.activity_score,
+                "loincCode": gp.loinc_code,
+                "clinicalImplication": implication(gp),
+                "activeMedicationInteractions": by_gene.get(gp.gene, []),
+            }
+            for gp in profile
+        ]
         return JSONResponse({
+            # camelCase, because this is the shape the website reads.
+            "patientId": patient_id,
+            "patientName": self.patient_display_name(patient_id),
+            "profileFound": len(profile) > 0,
+            # Share of the catalogue's genes this patient has a result for, counted, not asserted.
+            "pgxReadinessScore": round(100 * genes_held / genes_in_catalog) if genes_in_catalog else 0,
+            "genesInCatalog": genes_in_catalog,
+            "variants": variants,
+            # Kept for existing API clients and tests.
             "patient_id": patient_id,
             "profile_found": len(profile) > 0,
             "phenotypes": [
@@ -1122,6 +1176,27 @@ class HealthGraphService:
             return JSONResponse({"error": "drug_name is required"}, status_code=400)
 
         result = self.pgx_engine.pre_order_cds_check(patient_id=patient_id, drug_name=drug_name, rxnorm_code=rxnorm_code)
+
+        # The website reads camelCase and shows one alert at a time: give it the worst.
+        order = {"CRITICAL": 0, "WARNING": 1, "INFO": 2}
+        worst = min(result["alerts"], key=lambda a: order.get(a["severity"], 3), default=None)
+        result["drugName"] = drug_name
+        result["patientName"] = self.patient_display_name(patient_id)
+        result["safetyStatus"] = result["safety_status"]
+        result["allowOrder"] = result["allow_order"]
+        result["genesChecked"] = result["genes_checked"]
+        result["genesMissing"] = result["genes_missing"]
+        result["alert"] = None if worst is None else {
+            "severity": worst["severity"],
+            "cpicLevel": worst["cpic_level"],
+            "gene": worst["gene"],
+            "phenotype": worst["phenotype"],
+            "diplotype": worst.get("diplotype", ""),
+            "clinicalRisk": worst["clinical_risk"],
+            "recommendation": worst["recommendation"],
+            "alternativeMedications": worst["alternative_medications"],
+            "fdaBlackBox": worst["fda_black_box_warning"],
+        }
         return JSONResponse(result)
 
 

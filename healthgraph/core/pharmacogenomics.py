@@ -46,7 +46,22 @@ CPIC_RULES = {
         "drugs": {
             "codeine": {"rxnorm": "2670", "class": "Opioid Prodrug"},
             "tramadol": {"rxnorm": "10689", "class": "Opioid Prodrug"},
-            "tamoxifen": {"rxnorm": "10324", "class": "Selective Estrogen Receptor Modulator"}
+            # Tamoxifen is the mirror image of codeine: it needs CYP2D6 to work, so an
+            # ultrarapid metabolizer is fine and a poor metabolizer is the one at risk.
+            "tamoxifen": {
+                "rxnorm": "10324",
+                "class": "Selective Estrogen Receptor Modulator",
+                "phenotype_overrides": {
+                    "Ultrarapid Metabolizer": None,
+                    "Poor Metabolizer": {
+                        "severity": "CRITICAL",
+                        "clinical_risk": "Little conversion of tamoxifen to endoxifen, the metabolite that blocks the oestrogen receptor. Higher risk of breast cancer recurrence.",
+                        "recommendation": "Avoid tamoxifen where an aromatase inhibitor is suitable; otherwise discuss a higher dose with oncology.",
+                        "alternatives": ["Anastrozole", "Letrozole", "Exemestane"],
+                        "fda_black_box": False,
+                    },
+                },
+            }
         },
         "phenotype_actions": {
             "Ultrarapid Metabolizer": {
@@ -79,9 +94,37 @@ CPIC_RULES = {
     "CYP2C19": {
         "drugs": {
             "clopidogrel": {"rxnorm": "32968", "class": "Antiplatelet P2Y12 Inhibitor Prodrug"},
-            "citalopram": {"rxnorm": "2556", "class": "SSRI"},
-            "escitalopram": {"rxnorm": "32937", "class": "SSRI"},
-            "voriconazole": {"rxnorm": "121243", "class": "Antifungal"}
+            # The clopidogrel text below does not apply to these drugs, so each carries its own.
+            "citalopram": {"rxnorm": "2556", "class": "SSRI", "phenotype_overrides": {
+                "Intermediate Metabolizer": None,
+                "Poor Metabolizer": {
+                    "severity": "WARNING",
+                    "clinical_risk": "Citalopram is cleared slowly, so blood levels run high. This raises the risk of QT prolongation.",
+                    "recommendation": "Reduce the starting dose by half, or choose an antidepressant that does not depend on CYP2C19.",
+                    "alternatives": ["Fluoxetine", "Venlafaxine", "Mirtazapine"],
+                    "fda_black_box": False,
+                },
+            }},
+            "escitalopram": {"rxnorm": "32937", "class": "SSRI", "phenotype_overrides": {
+                "Intermediate Metabolizer": None,
+                "Poor Metabolizer": {
+                    "severity": "WARNING",
+                    "clinical_risk": "Escitalopram is cleared slowly, so blood levels run high. This raises the risk of QT prolongation.",
+                    "recommendation": "Reduce the starting dose by half, or choose an antidepressant that does not depend on CYP2C19.",
+                    "alternatives": ["Fluoxetine", "Venlafaxine", "Mirtazapine"],
+                    "fda_black_box": False,
+                },
+            }},
+            "voriconazole": {"rxnorm": "121243", "class": "Antifungal", "phenotype_overrides": {
+                "Intermediate Metabolizer": None,
+                "Poor Metabolizer": {
+                    "severity": "WARNING",
+                    "clinical_risk": "Voriconazole builds up to high blood levels, which can cause liver injury, visual disturbance and hallucinations.",
+                    "recommendation": "Choose an antifungal that does not depend on CYP2C19, or monitor voriconazole blood levels closely.",
+                    "alternatives": ["Isavuconazole", "Liposomal amphotericin B", "Posaconazole"],
+                    "fda_black_box": False,
+                },
+            }}
         },
         "phenotype_actions": {
             "Poor Metabolizer": {
@@ -133,7 +176,23 @@ CPIC_RULES = {
     "SLCO1B1": {
         "drugs": {
             "simvastatin": {"rxnorm": "36567", "class": "HMG-CoA Reductase Inhibitor"},
-            "atorvastatin": {"rxnorm": "83367", "class": "HMG-CoA Reductase Inhibitor"}
+            # Atorvastatin depends on OATP1B1 less than simvastatin, so the advice differs.
+            "atorvastatin": {"rxnorm": "83367", "class": "HMG-CoA Reductase Inhibitor", "phenotype_overrides": {
+                "Poor Function": {
+                    "severity": "WARNING",
+                    "clinical_risk": "Atorvastatin levels run higher than normal, raising the risk of muscle pain and, rarely, rhabdomyolysis.",
+                    "recommendation": "Keep atorvastatin at or below 20 mg, or switch to a statin that depends less on this transporter. Check creatine kinase if muscle symptoms appear.",
+                    "alternatives": ["Rosuvastatin (low dose)", "Pravastatin", "Fluvastatin"],
+                    "fda_black_box": False,
+                },
+                "Intermediate Function": {
+                    "severity": "INFO",
+                    "clinical_risk": "Atorvastatin levels run slightly higher than normal.",
+                    "recommendation": "Standard atorvastatin doses are acceptable. Review if the patient reports muscle symptoms.",
+                    "alternatives": [],
+                    "fda_black_box": False,
+                },
+            }}
         },
         "phenotype_actions": {
             "Poor Function": {
@@ -350,11 +409,23 @@ class PharmacogenomicsEngine:
                     # Check if patient phenotype triggers an alert
                     actions = gene_def.get("phenotype_actions", {})
                     matched_action = None
+                    matched_key = None
                     # Exact or partial match on phenotype
                     for p_key, action_obj in actions.items():
                         if p_key.lower() in patient_gene.phenotype.lower() or patient_gene.phenotype.lower() in p_key.lower():
                             matched_action = action_obj
+                            matched_key = p_key
                             break
+
+                    # The gene's text is written for its best-known drug. Where another drug
+                    # of the same gene behaves differently, its own entry says so, and
+                    # ``None`` means this phenotype is not a concern for that drug at all.
+                    overrides = drug_info.get("phenotype_overrides", {})
+                    if matched_action and matched_key in overrides:
+                        override = overrides[matched_key]
+                        if override is None:
+                            continue
+                        matched_action = {**matched_action, **override}
 
                     if matched_action:
                         alerts.append(
@@ -378,6 +449,16 @@ class PharmacogenomicsEngine:
 
         return alerts
 
+    def genes_covering_drug(self, drug_name: str, rxnorm_code: Optional[str] = None) -> Set[str]:
+        """Genes whose CPIC catalog holds a rule for this drug, however it was typed."""
+        text = (drug_name or "").lower()
+        genes: Set[str] = set()
+        for gene_name, gene_def in CPIC_RULES.items():
+            for drug_key, drug_info in gene_def["drugs"].items():
+                if drug_key in text or (rxnorm_code and drug_info["rxnorm"] == rxnorm_code):
+                    genes.add(gene_name)
+        return genes
+
     def pre_order_cds_check(
         self,
         patient_id: str,
@@ -393,13 +474,33 @@ class PharmacogenomicsEngine:
                 "coding": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": rxnorm_code}] if rxnorm_code else []
             }
         }
+        profile = self.extract_patient_pgx_profile(patient_id)
         alerts = self.evaluate_pgx_safety(patient_id=patient_id, medications=[mock_med])
         has_critical = any(a.severity == "CRITICAL" for a in alerts)
+        genes_checked = sorted(self.genes_covering_drug(drug_name, rxnorm_code))
+        genes_held = {gp.gene for gp in profile}
+        missing_genes = [g for g in genes_checked if g not in genes_held]
+
+        if alerts:
+            status = "CONTRAINDICATED" if has_critical else "WARNING"
+        elif not genes_checked:
+            # No CPIC Level A/B gene-drug rule exists for this drug in the catalog.
+            status = "NO_RULE"
+        elif missing_genes:
+            # A rule exists but the patient has no result for the gene it needs.
+            status = "NOT_ASSESSED"
+        else:
+            status = "PASSED"
+
         return {
             "patient_id": patient_id,
             "drug_order": drug_name,
-            "safety_status": "CONTRAINDICATED" if has_critical else ("WARNING" if alerts else "PASSED"),
-            "allow_order": not has_critical,
+            "safety_status": status,
+            # Only a genuine pass clears the order without a human looking at it.
+            "allow_order": status in ("PASSED", "NO_RULE"),
+            "profile_found": bool(profile),
+            "genes_checked": genes_checked,
+            "genes_missing": missing_genes,
             "alert_count": len(alerts),
             "alerts": [
                 {
@@ -408,6 +509,8 @@ class PharmacogenomicsEngine:
                     "cpic_level": a.cpic_level,
                     "gene": a.gene,
                     "phenotype": a.phenotype,
+                    "diplotype": a.diplotype,
+                    "drug_name": a.drug_name,
                     "clinical_risk": a.clinical_risk,
                     "recommendation": a.recommendation,
                     "alternative_medications": a.alternative_medications,

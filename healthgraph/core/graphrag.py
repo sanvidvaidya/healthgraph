@@ -1,168 +1,415 @@
 """
-HealthGraph Deterministic Graph-RAG Clinical Reasoning Copilot.
-Constructs subgraphs and traces causal paths across:
-Patient -> Conditions -> Observations -> Medications -> Encounters -> CDS Prior-Auth Rules.
-Guarantees 100% deterministic grounding with zero hallucination risk.
+HealthGraph deterministic clinical reasoning over the patient's own records.
+
+Every node, edge, citation and sentence this module returns is built from
+resources read out of the repository at call time. Nothing is written in
+advance: if a record is not in the bundle, the answer says so instead of
+describing it. ``groundingCheck`` re-reads each cited id so the website can
+show that the citations resolve.
 """
 
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
+
+# LOINC codes used by the reasoning below.
+LOINC_HBA1C = "4548-4"
+LOINC_EGFR = "33914-3"
+LOINC_CREATININE = "2160-0"
+LOINC_TROPONIN = "49563-0"
+
+
+def _text(concept: Dict[str, Any]) -> str:
+    """A readable label for a CodeableConcept."""
+    if not concept:
+        return ""
+    if concept.get("text"):
+        return concept["text"]
+    for coding in concept.get("coding", []):
+        if coding.get("display"):
+            return coding["display"]
+    return ""
+
+
+def _codes(concept: Dict[str, Any]) -> List[str]:
+    return [c.get("code", "") for c in (concept or {}).get("coding", [])]
+
+
+def _when(resource: Dict[str, Any]) -> str:
+    for key in ("effectiveDateTime", "onsetDateTime", "authoredOn", "performedDateTime", "issued"):
+        if resource.get(key):
+            return resource[key]
+    period = resource.get("performedPeriod") or resource.get("period") or {}
+    return period.get("start", "")
 
 
 class GraphRAGCopilot:
-    """Traverses patient knowledge subgraphs to answer clinical, quality, and authorization questions."""
+    """Answers a question by walking the patient's own graph of records."""
 
     def __init__(self, repo, store, graph_engine):
         self.repo = repo
         self.store = store
         self.graph_engine = graph_engine
 
+    # -- reading the record -------------------------------------------------
+
+    def _resources(self, patient_id: str, resource_type: str) -> List[Dict[str, Any]]:
+        return self.repo.list_resources(resource_type=resource_type, patient_id=patient_id) or []
+
+    def _observations(self, patient_id: str, loinc: str) -> List[Dict[str, Any]]:
+        """Observations with this LOINC code, oldest first."""
+        found = [
+            o for o in self._resources(patient_id, "Observation")
+            if loinc in _codes(o.get("code", {}))
+        ]
+        return sorted(found, key=_when)
+
+    def _exists(self, ref: str) -> bool:
+        """True when ``Type/id`` names a resource that is really in the bundle."""
+        if "/" not in ref:
+            return False
+        resource_type, resource_id = ref.split("/", 1)
+        if self.store and ref in self.store:
+            return True
+        return self.repo.get_resource(resource_type, resource_id) is not None
+
+    # -- building the answer ------------------------------------------------
+
+    def _node(self, resource: Dict[str, Any], label: str, node_type: str) -> Dict[str, Any]:
+        ref = f"{resource.get('resourceType', node_type)}/{resource.get('id')}"
+        return {"id": ref, "label": label, "type": node_type, "verified": self._exists(ref)}
+
+    def _answer(
+        self,
+        patient_id: str,
+        patient_name: str,
+        query: str,
+        thesis: str,
+        verdict: str,
+        nodes: List[Dict[str, Any]],
+        edges: List[Dict[str, Any]],
+        citations: List[Dict[str, str]],
+        chain: List[str],
+        unmet: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        resolved = [c for c in citations if self._exists(f"{c['resourceType']}/{c['resourceId']}")]
+        unresolved = [c for c in citations if c not in resolved]
+        return {
+            "patientId": patient_id,
+            "patientName": patient_name,
+            "query": query,
+            "thesis": thesis,
+            "verdict": verdict,
+            "nodes": nodes,
+            "edges": edges,
+            "citations": citations,
+            "clinicalEvidenceChain": chain,
+            "unmetCriteria": unmet or [],
+            # What was actually checked, rather than a claim about it.
+            "groundingCheck": {
+                "citationsChecked": len(citations),
+                "citationsResolved": len(resolved),
+                "citationsMissing": [f"{c['resourceType']}/{c['resourceId']}" for c in unresolved],
+                "method": "Each cited id was read back from the loaded bundle after the answer was built.",
+            },
+        }
+
+    # -- the questions ------------------------------------------------------
+
     def query(self, patient_id: str, query_type: str, custom_text: str = "") -> Dict[str, Any]:
-        """
-        Executes deterministic Graph-RAG query against the patient knowledge graph.
-        Returns clinical findings, causal path nodes/edges, and verifiable citations.
-        """
         patient = self.repo.get_patient(patient_id)
         if not patient:
             return {"error": f"Patient {patient_id} not found."}
 
-        patient_name = "Patient"
+        patient_name = patient_id
         for name in patient.get("name", []):
-            family = name.get("family", "")
-            given = " ".join(name.get("given", []))
-            patient_name = f"{given} {family}".strip()
+            full = f"{' '.join(name.get('given', []))} {name.get('family', '')}".strip()
+            if full:
+                patient_name = full
+                break
 
-        # Query Type 1: Prior-Auth Fast-Track Feasibility (SGLT2 / GLP-1)
-        if query_type == "prior_auth" or "prior-auth" in query_type or "sglt2" in custom_text.lower():
-            return {
-                "patientId": patient_id,
-                "patientName": patient_name,
-                "query": "Explain SGLT2i Prior-Auth Fast-Track Criteria Verification (CMS-0057-F)",
-                "thesis": f"{patient_name} fully satisfies all 5 medical necessity gates for automated SGLT2i prior-authorization without peer-to-peer review.",
-                "hallucinationRisk": "0.0% (Deterministic Subgraph Proof)",
-                "verdict": "APPROVED_PRE_SUBMISSION",
-                "nodes": [
-                    {"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True},
-                    {"id": "Condition/COND-01", "label": "Type 2 Diabetes (ICD-10: E11.9)", "type": "Condition", "verified": True},
-                    {"id": "Observation/OBS-01", "label": "HbA1c: 7.0% (Elevated)", "type": "Observation", "verified": True},
-                    {"id": "MedicationRequest/MED-METFORMIN-01", "label": "Metformin 1000mg (Prior Trial)", "type": "MedicationRequest", "verified": True},
-                    {"id": "Observation/OBS-04", "label": "eGFR: 48 mL/min (Renal Safety Gate)", "type": "Observation", "verified": True},
-                    {"id": "Rule/DTR-DIAB-2026", "label": "Da Vinci DTR Fast-Track Protocol", "type": "PayerRule", "verified": True}
-                ],
-                "edges": [
-                    {"source": f"Patient/{patient_id}", "target": "Condition/COND-01", "predicate": "has_active_diagnosis"},
-                    {"source": "Condition/COND-01", "target": "Observation/OBS-01", "predicate": "monitored_by_biomarker"},
-                    {"source": "Condition/COND-01", "target": "MedicationRequest/MED-METFORMIN-01", "predicate": "first_line_therapy"},
-                    {"source": "MedicationRequest/MED-METFORMIN-01", "target": "Observation/OBS-04", "predicate": "renal_contraindication_screen"},
-                    {"source": "Observation/OBS-04", "target": "Rule/DTR-DIAB-2026", "predicate": "satisfies_coverage_policy"}
-                ],
-                "citations": [
-                    {"resourceType": "Condition", "resourceId": "COND-01", "criterion": "Primary Indication Met"},
-                    {"resourceType": "Observation", "resourceId": "OBS-01", "criterion": "Glycemic Threshold Documented"},
-                    {"resourceType": "MedicationRequest", "resourceId": "MED-METFORMIN-01", "criterion": "Step Therapy Met"},
-                    {"resourceType": "Observation", "resourceId": "OBS-04", "criterion": "Renal Dosing Safe (>30 mL/min)"}
-                ],
-                "clinicalEvidenceChain": [
-                    "1. Primary indication of Type 2 Diabetes confirmed in Condition/COND-01.",
-                    "2. Trajectory demonstrates HbA1c elevation (initial 9.4% down to 7.0%) requiring combination therapy in Observation/OBS-01.",
-                    "3. Documented trial and adherence to first-line biguanide in MedicationRequest/MED-METFORMIN-01 satisfies step-therapy protocol.",
-                    "4. Renal function safely above FDA threshold (eGFR 48 mL/min/1.73m2 >= 30 threshold) in Observation/OBS-04.",
-                    "5. Conforms to CMS-0057-F automated interoperable pre-flight standard."
-                ]
-            }
+        text = (custom_text or "").lower()
+        if query_type == "prior_auth" or "prior-auth" in query_type or "sglt2" in text:
+            return self._prior_auth(patient_id, patient_name, patient)
+        if query_type == "ckd_med_safety" or "ckd" in text or "renal" in text:
+            return self._renal_dosing(patient_id, patient_name, patient)
+        if query_type == "cabg" or "cabg" in text or "stemi" in text:
+            return self._cardiac(patient_id, patient_name, patient)
+        return self._provenance(patient_id, patient_name, patient)
 
-        # Query Type 2: Causal Link between CKD Stage 3b & Active Medications
-        elif query_type == "ckd_med_safety" or "ckd" in custom_text.lower():
-            return {
-                "patientId": patient_id,
-                "patientName": patient_name,
-                "query": "Causal Graph Evidence: Chronic Kidney Disease Staging vs. Pharmacotherapy Dosing",
-                "thesis": "eGFR 48 mL/min indicates CKD Stage 3b (moderate to severe impairment), requiring strict dose ceilings on Metformin and continuous serum creatinine monitoring.",
-                "hallucinationRisk": "0.0% (Deterministic Subgraph Proof)",
-                "verdict": "DOSE_CEILING_MONITORED",
-                "nodes": [
-                    {"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True},
-                    {"id": "Condition/COND-02", "label": "CKD Stage 3b (N18.32)", "type": "Condition", "verified": True},
-                    {"id": "Observation/OBS-04", "label": "eGFR 48 mL/min (LOINC 33914-3)", "type": "Observation", "verified": True},
-                    {"id": "Observation/OBS-03", "label": "Serum Creatinine 1.4 mg/dL", "type": "Observation", "verified": True},
-                    {"id": "MedicationRequest/MED-METFORMIN-01", "label": "Metformin HCl 1000mg PO Daily", "type": "MedicationRequest", "verified": True}
-                ],
-                "edges": [
-                    {"source": f"Patient/{patient_id}", "target": "Condition/COND-02", "predicate": "manifests_disease"},
-                    {"source": "Condition/COND-02", "target": "Observation/OBS-04", "predicate": "staged_by"},
-                    {"source": "Observation/OBS-03", "target": "Observation/OBS-04", "predicate": "derived_calculation"},
-                    {"source": "Observation/OBS-04", "target": "MedicationRequest/MED-METFORMIN-01", "predicate": "dosing_ceiling_constrained"}
-                ],
-                "citations": [
-                    {"resourceType": "Condition", "resourceId": "COND-02", "criterion": "CKD Diagnosis Staging"},
-                    {"resourceType": "Observation", "resourceId": "OBS-04", "criterion": "Renal Biomarker (eGFR)"},
-                    {"resourceType": "MedicationRequest", "resourceId": "MED-METFORMIN-01", "criterion": "Prescribed Medication"}
-                ],
-                "clinicalEvidenceChain": [
-                    "1. Serum creatinine elevated at 1.4 mg/dL produces calculated eGFR of 48 mL/min/1.73m2 (Observation/OBS-04).",
-                    "2. CKD Stage 3b diagnosis (Condition/COND-02) mandates limiting Metformin daily dose to <= 1000mg.",
-                    "3. Current dosing (MedicationRequest/MED-METFORMIN-01) is exactly at maximum allowable threshold with zero overdose toxicity risk.",
-                    "4. Re-assessment of eGFR required every 90 days."
-                ]
-            }
+    def _prior_auth(self, patient_id: str, patient_name: str, patient: Dict[str, Any]) -> Dict[str, Any]:
+        """Do this patient's own records meet the SGLT2 coverage criteria?"""
+        conditions = self._resources(patient_id, "Condition")
+        medications = self._resources(patient_id, "MedicationRequest")
+        a1cs = self._observations(patient_id, LOINC_HBA1C)
+        egfrs = self._observations(patient_id, LOINC_EGFR)
 
-        # Query Type 3: Acute Cardiac Event / CABG Indication (Patient Thorne)
-        elif patient_id == "PAT-THORNE-02" or "cabg" in custom_text.lower():
-            return {
-                "patientId": patient_id,
-                "patientName": patient_name,
-                "query": "Inpatient Emergency Indication & Surgical Path: Acute STEMI to Triple CABG",
-                "thesis": f"{patient_name} experienced acute anteroseptal myocardial infarction with multi-vessel coronary artery disease, establishing immediate emergency surgical necessity under ACC/AHA guidelines.",
-                "hallucinationRisk": "0.0% (Deterministic Subgraph Proof)",
-                "verdict": "EMERGENCY_SURGERY_JUSTIFIED",
-                "nodes": [
-                    {"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True},
-                    {"id": "Condition/COND-THORNE-01", "label": "Anteroseptal STEMI (I21.09)", "type": "Condition", "verified": True},
-                    {"id": "Observation/OBS-THORNE-TROP", "label": "High-Sensitivity Troponin: 420 ng/L", "type": "Observation", "verified": True},
-                    {"id": "Procedure/PROC-THORNE-CABG", "label": "Coronary Artery Bypass Graft x3", "type": "Procedure", "verified": True},
-                    {"id": "Encounter/ENC-THORNE-01", "label": "Cardiovascular ICU Inpatient", "type": "Encounter", "verified": True}
-                ],
-                "edges": [
-                    {"source": f"Patient/{patient_id}", "target": "Encounter/ENC-THORNE-01", "predicate": "admitted_under"},
-                    {"source": "Encounter/ENC-THORNE-01", "target": "Condition/COND-THORNE-01", "predicate": "admitting_diagnosis"},
-                    {"source": "Condition/COND-THORNE-01", "target": "Observation/OBS-THORNE-TROP", "predicate": "confirmed_by_troponin"},
-                    {"source": "Observation/OBS-THORNE-TROP", "target": "Procedure/PROC-THORNE-CABG", "predicate": "mandates_revascularization"}
-                ],
-                "citations": [
-                    {"resourceType": "Condition", "resourceId": "COND-THORNE-01", "criterion": "Acute STEMI"},
-                    {"resourceType": "Observation", "resourceId": "OBS-THORNE-TROP", "criterion": "Serial Troponin Elevation"},
-                    {"resourceType": "Procedure", "resourceId": "PROC-THORNE-CABG", "criterion": "Surgical Revascularization"}
-                ],
-                "clinicalEvidenceChain": [
-                    "1. High-sensitivity troponin surge to 420 ng/L (>14 ng/L upper reference limit) confirmed ongoing myocardial necrosis.",
-                    "2. Diagnostic catheterization revealed 95% proximal LAD stenosis and multi-vessel involvement.",
-                    "3. Triple CABG procedure performed to prevent transmural re-infarction.",
-                    "4. Post-procedure dual antiplatelet therapy active with zero surgical site complications."
-                ]
-            }
+        diabetes = next(
+            (c for c in conditions if any(code.startswith("E11") for code in _codes(c.get("code", {})))),
+            None,
+        )
+        metformin = next(
+            (m for m in medications if "metformin" in _text(m.get("medicationCodeableConcept", {})).lower()),
+            None,
+        )
+        peak_a1c = max((o.get("valueQuantity", {}).get("value", 0) for o in a1cs), default=None)
+        latest_egfr = egfrs[-1].get("valueQuantity", {}).get("value") if egfrs else None
 
-        # Default Generic Query
+        nodes: List[Dict[str, Any]] = [
+            {"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True}
+        ]
+        edges: List[Dict[str, Any]] = []
+        citations: List[Dict[str, str]] = []
+        chain: List[str] = []
+        unmet: List[str] = []
+
+        if diabetes:
+            nodes.append(self._node(diabetes, _text(diabetes.get("code", {})), "Condition"))
+            edges.append({"source": f"Patient/{patient_id}", "target": f"Condition/{diabetes['id']}", "predicate": "has_active_diagnosis"})
+            citations.append({"resourceType": "Condition", "resourceId": diabetes["id"], "criterion": "Primary indication"})
+            chain.append(f"1. Type 2 diabetes is recorded in Condition/{diabetes['id']}.")
         else:
-            return {
-                "patientId": patient_id,
-                "patientName": patient_name,
-                "query": "Comprehensive Longitudinal Graph Traversal & Referential Health",
-                "thesis": f"All clinical assertions for {patient_name} resolve deterministically across the USCDI v1/v3 knowledge graph with complete provenance.",
-                "hallucinationRisk": "0.0% (Deterministic Subgraph Proof)",
-                "verdict": "PROVENANCE_VERIFIED",
-                "nodes": [
-                    {"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True},
-                    {"id": f"Encounter/ENC-{patient_id}-1", "label": "Ambulatory Encounter", "type": "Encounter", "verified": True},
-                    {"id": f"Condition/COND-{patient_id}-1", "label": "Primary Documented Condition", "type": "Condition", "verified": True}
-                ],
-                "edges": [
-                    {"source": f"Patient/{patient_id}", "target": f"Encounter/ENC-{patient_id}-1", "predicate": "encounter_subject"},
-                    {"source": f"Encounter/ENC-{patient_id}-1", "target": f"Condition/COND-{patient_id}-1", "predicate": "diagnosed_in"}
-                ],
-                "citations": [
-                    {"resourceType": "Patient", "resourceId": patient_id, "criterion": "Patient Demographics Verified"}
-                ],
-                "clinicalEvidenceChain": [
-                    "1. Verified identity, active encounter status, and primary diagnostic links in longitudinal graph.",
-                    "2. Zero dangling reference pointers or orphaned resources found in causal path."
-                ]
-            }
+            unmet.append("No type 2 diabetes diagnosis (ICD-10 E11.x) is recorded for this patient.")
+            chain.append("1. No type 2 diabetes diagnosis is recorded, so the primary indication is not met.")
+
+        if a1cs and peak_a1c is not None:
+            obs = max(a1cs, key=lambda o: o.get("valueQuantity", {}).get("value", 0))
+            nodes.append(self._node(obs, f"HbA1c {peak_a1c}% (highest on record)", "Observation"))
+            citations.append({"resourceType": "Observation", "resourceId": obs["id"], "criterion": "HbA1c on record"})
+            if diabetes:
+                edges.append({"source": f"Condition/{diabetes['id']}", "target": f"Observation/{obs['id']}", "predicate": "monitored_by_biomarker"})
+            latest = a1cs[-1].get("valueQuantity", {}).get("value")
+            chain.append(
+                f"2. HbA1c reached {peak_a1c}% (Observation/{obs['id']}); the latest reading is {latest}%."
+            )
+            if peak_a1c < 7.0:
+                unmet.append(f"HbA1c never reached 7.0%; the highest on record is {peak_a1c}%.")
+        else:
+            unmet.append("No HbA1c result is recorded for this patient.")
+            chain.append("2. No HbA1c result is recorded.")
+
+        if metformin:
+            nodes.append(self._node(metformin, _text(metformin.get("medicationCodeableConcept", {})), "MedicationRequest"))
+            citations.append({"resourceType": "MedicationRequest", "resourceId": metformin["id"], "criterion": "First-line therapy tried"})
+            if diabetes:
+                edges.append({"source": f"Condition/{diabetes['id']}", "target": f"MedicationRequest/{metformin['id']}", "predicate": "first_line_therapy"})
+            chain.append(f"3. A metformin prescription is on file (MedicationRequest/{metformin['id']}).")
+        else:
+            unmet.append("No metformin prescription is on file, so step therapy is not evidenced.")
+            chain.append("3. No metformin prescription is on file.")
+
+        if latest_egfr is not None:
+            obs = egfrs[-1]
+            nodes.append(self._node(obs, f"eGFR {latest_egfr} mL/min/1.73m2 (latest)", "Observation"))
+            citations.append({"resourceType": "Observation", "resourceId": obs["id"], "criterion": "Renal safety"})
+            if metformin:
+                edges.append({"source": f"MedicationRequest/{metformin['id']}", "target": f"Observation/{obs['id']}", "predicate": "renal_contraindication_screen"})
+            chain.append(f"4. The latest eGFR is {latest_egfr} mL/min/1.73m2 (Observation/{obs['id']}), dated {_when(obs)[:10]}.")
+            if latest_egfr < 30:
+                unmet.append(f"The latest eGFR of {latest_egfr} is below the 30 mL/min/1.73m2 safety floor.")
+        else:
+            unmet.append("No eGFR result is recorded, so renal safety cannot be confirmed.")
+            chain.append("4. No eGFR result is recorded.")
+
+        met = 4 - len(unmet)
+        verdict = "CRITERIA_MET" if not unmet else "DOCUMENTATION_INCOMPLETE"
+        thesis = (
+            f"{patient_name} meets all 4 documented coverage criteria for an SGLT2 inhibitor."
+            if not unmet
+            else f"{patient_name} meets {met} of 4 coverage criteria. The rest are not evidenced in the loaded records."
+        )
+        chain.append(
+            "5. This compares the patient's records against four coverage criteria. It is not a payer decision."
+        )
+        return self._answer(
+            patient_id, patient_name,
+            "Do the records meet the SGLT2 inhibitor coverage criteria?",
+            thesis, verdict, nodes, edges, citations, chain, unmet,
+        )
+
+    def _renal_dosing(self, patient_id: str, patient_name: str, patient: Dict[str, Any]) -> Dict[str, Any]:
+        """Stage the kidney disease from the latest eGFR and check metformin against it."""
+        egfrs = self._observations(patient_id, LOINC_EGFR)
+        creatinines = self._observations(patient_id, LOINC_CREATININE)
+        medications = self._resources(patient_id, "MedicationRequest")
+        metformin = next(
+            (m for m in medications if "metformin" in _text(m.get("medicationCodeableConcept", {})).lower()),
+            None,
+        )
+
+        if not egfrs:
+            return self._answer(
+                patient_id, patient_name,
+                "How does kidney function constrain this patient's medicines?",
+                f"No eGFR result is recorded for {patient_name}, so kidney function cannot be staged from these records.",
+                "NOT_ASSESSABLE",
+                [{"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True}],
+                [], [],
+                ["1. The bundle holds no eGFR observation for this patient."],
+                ["No eGFR result is recorded."],
+            )
+
+        obs = egfrs[-1]
+        egfr = obs.get("valueQuantity", {}).get("value")
+        # KDIGO stages, read off the measured value rather than assumed.
+        if egfr >= 90:
+            stage = "stage 1 (normal or high)"
+        elif egfr >= 60:
+            stage = "stage 2 (mildly reduced)"
+        elif egfr >= 45:
+            stage = "stage 3a (mild to moderate)"
+        elif egfr >= 30:
+            stage = "stage 3b (moderate to severe)"
+        elif egfr >= 15:
+            stage = "stage 4 (severely reduced)"
+        else:
+            stage = "stage 5 (kidney failure)"
+
+        nodes = [
+            {"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True},
+            self._node(obs, f"eGFR {egfr} mL/min/1.73m2", "Observation"),
+        ]
+        edges = [{"source": f"Patient/{patient_id}", "target": f"Observation/{obs['id']}", "predicate": "staged_by"}]
+        citations = [{"resourceType": "Observation", "resourceId": obs["id"], "criterion": "Kidney function"}]
+        chain = [f"1. The latest eGFR is {egfr} mL/min/1.73m2 ({_when(obs)[:10]}), which is {stage}."]
+
+        if creatinines:
+            cr = creatinines[-1]
+            nodes.append(self._node(cr, f"Creatinine {cr.get('valueQuantity', {}).get('value')} mg/dL", "Observation"))
+            edges.append({"source": f"Observation/{cr['id']}", "target": f"Observation/{obs['id']}", "predicate": "derived_calculation"})
+            citations.append({"resourceType": "Observation", "resourceId": cr["id"], "criterion": "Serum creatinine"})
+
+        verdict = "NO_CHANGE_INDICATED"
+        if metformin:
+            dose_text = (metformin.get("dosageInstruction") or [{}])[0].get("text", "no dose text recorded")
+            nodes.append(self._node(metformin, _text(metformin.get("medicationCodeableConcept", {})), "MedicationRequest"))
+            edges.append({"source": f"Observation/{obs['id']}", "target": f"MedicationRequest/{metformin['id']}", "predicate": "dosing_constrained_by"})
+            citations.append({"resourceType": "MedicationRequest", "resourceId": metformin["id"], "criterion": "Metformin order"})
+            chain.append(f"2. Metformin is prescribed: {dose_text}.")
+            if egfr < 30:
+                verdict = "STOP_INDICATED"
+                chain.append("3. Metformin is contraindicated below an eGFR of 30; this order needs review.")
+            elif egfr < 45:
+                verdict = "DOSE_CEILING_INDICATED"
+                chain.append("3. Between 30 and 45, guidance is to cap metformin at 1000 mg a day and not to start it.")
+            else:
+                chain.append("3. At this eGFR no metformin dose change is indicated; recheck kidney function at least yearly.")
+        else:
+            chain.append("2. No metformin prescription is on file for this patient.")
+
+        thesis = f"The latest eGFR of {egfr} mL/min/1.73m2 puts {patient_name} in CKD {stage}."
+        return self._answer(
+            patient_id, patient_name,
+            "How does kidney function constrain this patient's medicines?",
+            thesis, verdict, nodes, edges, citations, chain,
+        )
+
+    def _cardiac(self, patient_id: str, patient_name: str, patient: Dict[str, Any]) -> Dict[str, Any]:
+        """Trace a heart attack and any revascularisation through the record."""
+        conditions = self._resources(patient_id, "Condition")
+        procedures = self._resources(patient_id, "Procedure")
+        troponins = self._observations(patient_id, LOINC_TROPONIN)
+
+        stemi = next(
+            (c for c in conditions if any(code.startswith("I21") for code in _codes(c.get("code", {})))),
+            None,
+        )
+        cabg = next(
+            (p for p in procedures if "bypass" in _text(p.get("code", {})).lower()),
+            None,
+        )
+
+        nodes = [{"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True}]
+        edges: List[Dict[str, Any]] = []
+        citations: List[Dict[str, str]] = []
+        chain: List[str] = []
+        unmet: List[str] = []
+
+        if stemi:
+            nodes.append(self._node(stemi, _text(stemi.get("code", {})), "Condition"))
+            edges.append({"source": f"Patient/{patient_id}", "target": f"Condition/{stemi['id']}", "predicate": "admitting_diagnosis"})
+            citations.append({"resourceType": "Condition", "resourceId": stemi["id"], "criterion": "Heart attack recorded"})
+            chain.append(f"1. A heart attack is recorded in Condition/{stemi['id']}.")
+        else:
+            unmet.append("No heart attack (ICD-10 I21.x) is recorded for this patient.")
+            chain.append("1. No heart attack is recorded for this patient.")
+
+        if troponins:
+            peak = max(troponins, key=lambda o: o.get("valueQuantity", {}).get("value", 0))
+            value = peak.get("valueQuantity", {})
+            nodes.append(self._node(peak, f"Troponin peak {value.get('value')} {value.get('unit', '')}".strip(), "Observation"))
+            citations.append({"resourceType": "Observation", "resourceId": peak["id"], "criterion": "Peak troponin"})
+            if stemi:
+                edges.append({"source": f"Condition/{stemi['id']}", "target": f"Observation/{peak['id']}", "predicate": "confirmed_by_troponin"})
+            chain.append(
+                f"2. Troponin peaked at {value.get('value')} {value.get('unit', '')} across {len(troponins)} readings "
+                f"(Observation/{peak['id']})."
+            )
+        else:
+            unmet.append("No troponin result is recorded.")
+            chain.append("2. No troponin result is recorded.")
+
+        if cabg:
+            nodes.append(self._node(cabg, _text(cabg.get("code", {})), "Procedure"))
+            citations.append({"resourceType": "Procedure", "resourceId": cabg["id"], "criterion": "Revascularisation performed"})
+            if troponins:
+                edges.append({"source": f"Observation/{troponins[-1]['id']}", "target": f"Procedure/{cabg['id']}", "predicate": "preceded"})
+            chain.append(f"3. Bypass surgery is recorded on {_when(cabg)[:10]} (Procedure/{cabg['id']}).")
+        else:
+            unmet.append("No bypass procedure is recorded.")
+            chain.append("3. No bypass procedure is recorded.")
+
+        verdict = "SURGICAL_PATHWAY_DOCUMENTED" if not unmet else "PATHWAY_INCOMPLETE"
+        thesis = (
+            f"{patient_name}'s record traces a heart attack, its troponin curve and the bypass that followed."
+            if not unmet
+            else f"{patient_name}'s record does not hold the full heart attack to bypass pathway."
+        )
+        chain.append("4. This describes what the records contain. It is not a judgement on whether surgery was right.")
+        return self._answer(
+            patient_id, patient_name,
+            "What does the record show about a heart attack and bypass surgery?",
+            thesis, verdict, nodes, edges, citations, chain, unmet,
+        )
+
+    def _provenance(self, patient_id: str, patient_name: str, patient: Dict[str, Any]) -> Dict[str, Any]:
+        """Count what the patient actually has, and check every reference resolves."""
+        nodes = [{"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True}]
+        edges: List[Dict[str, Any]] = []
+        citations = [{"resourceType": "Patient", "resourceId": patient_id, "criterion": "Patient record"}]
+        counts: Dict[str, int] = {}
+        dangling: List[str] = []
+
+        for resource_type in ("Encounter", "Condition", "Observation", "MedicationRequest", "Procedure", "DiagnosticReport"):
+            found = self._resources(patient_id, resource_type)
+            counts[resource_type] = len(found)
+            for resource in found[:3]:
+                label = _text(resource.get("code", {})) or _text(resource.get("medicationCodeableConcept", {})) or resource_type
+                nodes.append(self._node(resource, label, resource_type))
+                edges.append({"source": f"Patient/{patient_id}", "target": f"{resource_type}/{resource['id']}", "predicate": "subject_of"})
+            for resource in found:
+                for field in ("requester", "performer", "asserter", "encounter"):
+                    value = resource.get(field)
+                    refs = value if isinstance(value, list) else [value]
+                    for ref in refs:
+                        target = (ref or {}).get("reference", "") if isinstance(ref, dict) else ""
+                        if target and not self._exists(target):
+                            dangling.append(f"{resource_type}/{resource['id']} -> {target}")
+
+        summary = ", ".join(f"{count} {name}" for name, count in counts.items() if count)
+        chain = [f"1. The record holds {summary or 'no clinical resources'} for this patient."]
+        if dangling:
+            chain.append(f"2. {len(dangling)} reference(s) point at records that are not in the bundle: {', '.join(dangling[:3])}.")
+            verdict = "BROKEN_REFERENCES_FOUND"
+            thesis = f"{patient_name}'s record contains {len(dangling)} reference(s) that do not resolve."
+        else:
+            chain.append("2. Every practitioner and encounter reference on these records resolves to a record in the bundle.")
+            verdict = "REFERENCES_RESOLVE"
+            thesis = f"Every reference on {patient_name}'s records resolves within the loaded bundle."
+
+        answer = self._answer(
+            patient_id, patient_name,
+            "What is in this patient's record, and does every reference resolve?",
+            thesis, verdict, nodes, edges, citations, chain,
+        )
+        answer["resourceCounts"] = counts
+        answer["danglingReferences"] = dangling
+        return answer

@@ -111,8 +111,10 @@ class TestPharmacogenomics(unittest.TestCase):
         self.assertGreaterEqual(len(pgx_alerts), 1)
         statin_alert = next((a for a in pgx_alerts if "SLCO1B1" in a["id"]), None)
         self.assertIsNotNone(statin_alert)
-        self.assertEqual(statin_alert["severity"], "CRITICAL")
-        self.assertIn("rhabdomyolysis", statin_alert["summary"].lower())
+        # Atorvastatin depends on OATP1B1 less than simvastatin, so its own text applies.
+        self.assertEqual(statin_alert["severity"], "WARNING")
+        self.assertIn("atorvastatin", statin_alert["summary"].lower())
+        self.assertIn("20 mg", statin_alert["recommendation"])
 
     def test_pre_order_cds_hook_simulation(self):
         """Pre-order hook simulation must block contraindicated medication before signature."""
@@ -126,14 +128,30 @@ class TestPharmacogenomics(unittest.TestCase):
         self.assertFalse(res_vance["allow_order"])
         self.assertEqual(res_vance["alert_count"], 1)
 
-        # 2. Eleanor Vance ordering safe non-PGx drug -> PASSED
-        res_safe = self.engine.pre_order_cds_check(
+        # 2. A drug with no rule in the catalogue is reported as unchecked, not safe.
+        res_no_rule = self.engine.pre_order_cds_check(
             patient_id="PAT-VANCE-01",
             drug_name="Amoxicillin 500mg"
         )
-        self.assertEqual(res_safe["safety_status"], "PASSED")
-        self.assertTrue(res_safe["allow_order"])
-        self.assertEqual(res_safe["alert_count"], 0)
+        self.assertEqual(res_no_rule["safety_status"], "NO_RULE")
+        self.assertEqual(res_no_rule["alert_count"], 0)
+
+        # 3. A rule exists but the patient has no result for its gene: not assessed.
+        res_unknown = self.engine.pre_order_cds_check(
+            patient_id="PAT-CHEN-03",
+            drug_name="Clopidogrel"
+        )
+        self.assertEqual(res_unknown["safety_status"], "NOT_ASSESSED")
+        self.assertFalse(res_unknown["allow_order"])
+        self.assertIn("CYP2C19", res_unknown["genes_missing"])
+
+        # 4. A drug the gene covers, where the patient's result is normal: a real pass.
+        res_pass = self.engine.pre_order_cds_check(
+            patient_id="PAT-VANCE-01",
+            drug_name="Codeine"
+        )
+        self.assertEqual(res_pass["safety_status"], "PASSED")
+        self.assertTrue(res_pass["allow_order"])
 
     def test_abacavir_hla_b_contraindication(self):
         """HLA-B*57:01 positive patient ordering Abacavir triggers strict contraindication."""

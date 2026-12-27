@@ -21,12 +21,24 @@ import { api } from '../api';
 
 export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01', onSelectResource, setCurrentTab }) {
   const [patientId, setPatientId] = useState(selectedPatientId);
+
+  useEffect(() => {
+    setPatientId(selectedPatientId);
+  }, [selectedPatientId]);
   const [patientProfile, setPatientProfile] = useState(null);
   const [guidelines, setGuidelines] = useState([]);
   const [activeTab, setActiveTab] = useState('preorder'); // 'preorder' | 'profile' | 'guidelines'
   const [selectedDrug, setSelectedDrug] = useState('Clopidogrel (Plavix)');
   const [preOrderResult, setPreOrderResult] = useState(null);
   const [isChecking, setIsChecking] = useState(false);
+
+  // Every patient in the loaded bundle, so the lab never offers a patient that is not there.
+  const [cohort, setCohort] = useState([selectedPatientId]);
+  useEffect(() => {
+    api.getPatients()
+      .then(list => setCohort((list || []).map(p => p.id).filter(Boolean)))
+      .catch(() => {});
+  }, []);
 
   const testMedications = [
     { name: 'Clopidogrel (Plavix)', category: 'Antiplatelet', geneTarget: 'CYP2C19' },
@@ -186,28 +198,28 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
           <div>
             <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Subject</span>
             <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-              {patientProfile?.patientName || 'Harold Vance'} ({patientProfile?.patientId || patientId})
+              {patientProfile?.patientName || patientId} ({patientProfile?.patientId || patientId})
             </span>
           </div>
           <div style={{ width: '1px', height: '24px', background: 'var(--border-hairline)' }} />
           <div>
             <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Genomic Readiness</span>
-            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--emerald)' }}>
-              {patientProfile?.pgxReadinessScore || 95}% Profiled
+            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: patientProfile?.profileFound ? 'var(--emerald)' : 'var(--ink-muted)' }}>
+              {patientProfile ? `${patientProfile.pgxReadinessScore}% of catalogue` : '--'}
             </span>
           </div>
           <div style={{ width: '1px', height: '24px', background: 'var(--border-hairline)' }} />
           <div>
             <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Actionable Variants</span>
             <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--purple)' }}>
-              {patientProfile?.variants?.length || 3} Genes Profiled
+              {patientProfile?.variants?.length ?? 0} Genes Profiled
             </span>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>Switch Cohort:</span>
-          {['PAT-VANCE-01', 'PAT-THORNE-02', 'PAT-CHEN-03'].map(pid => (
+          {cohort.map(pid => (
             <button
               key={pid}
               onClick={() => {
@@ -437,26 +449,65 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
                 )}
               </motion.div>
             ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                style={{
-                  background: 'var(--mint-light)',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  padding: '20px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                  <CheckCircle2 size={20} color="var(--emerald)" />
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--emerald)' }}>
-                    Safe for Point-of-Care Administration
-                  </h3>
-                </div>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-                  {preOrderResult?.recommendation || `No high-risk CPIC contraindications found for ${selectedDrug}. Patient genomic profile aligns with standard therapeutic dosing.`}
-                </p>
-              </motion.div>
+              (() => {
+                const status = preOrderResult?.safetyStatus;
+                const outcome = {
+                  PASSED: {
+                    tone: 'var(--emerald)',
+                    background: 'var(--mint-light)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    Icon: CheckCircle2,
+                    title: 'No gene-drug conflict found',
+                    body: `${selectedDrug} was checked against this patient's results for ${(preOrderResult?.genesChecked || []).join(', ')}. No CPIC Level A or B rule is triggered.`,
+                  },
+                  NOT_ASSESSED: {
+                    tone: 'var(--amber)',
+                    background: 'var(--amber-light)',
+                    border: '1.5px solid var(--amber)',
+                    Icon: AlertTriangle,
+                    title: 'Not assessed: the genetic result is missing',
+                    body: `${selectedDrug} depends on ${(preOrderResult?.genesMissing || []).join(', ')}, and this patient has no result for it. This is not a safety clearance; order the test or decide on other grounds.`,
+                  },
+                  NO_RULE: {
+                    tone: 'var(--ink-secondary)',
+                    background: 'var(--surface-subtle)',
+                    border: '1px solid var(--border-hairline)',
+                    Icon: Info,
+                    title: 'Not assessed: no rule for this drug',
+                    body: `The CPIC catalogue loaded here holds no gene-drug rule for ${selectedDrug}, so this screen has nothing to say about it. It does not mean the drug is safe.`,
+                  },
+                }[status] || {
+                  tone: 'var(--ink-secondary)',
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border-hairline)',
+                  Icon: RefreshCw,
+                  title: isChecking ? 'Checking...' : 'No result yet',
+                  body: isChecking ? `Running the CPIC rules for ${selectedDrug}.` : 'Choose a medication to run the pre-order check.',
+                };
+                const { Icon } = outcome;
+                return (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    style={{
+                      background: outcome.background,
+                      borderRadius: '8px',
+                      border: outcome.border,
+                      padding: '20px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                      <Icon size={20} color={outcome.tone} />
+                      <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: outcome.tone }}>
+                        {outcome.title}
+                      </h3>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
+                      {outcome.body}
+                    </p>
+                  </motion.div>
+                );
+              })()
             )}
           </div>
         </div>
@@ -483,6 +534,12 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
             }}>
               Extracted Patient Diplotypes & Metabolizer Phenotypes
             </h3>
+
+            {patientProfile && !patientProfile.variants?.length && (
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-secondary)' }}>
+                This patient has no pharmacogenomic results in the loaded bundle, so no gene-drug check can be made for them.
+              </p>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
               {patientProfile?.variants?.map((v) => (

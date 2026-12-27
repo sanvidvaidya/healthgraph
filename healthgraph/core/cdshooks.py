@@ -52,230 +52,170 @@ class CDSHooksEngine:
             ]
         }
 
+    # -------------------------------------------------------------------------
+    # Every card below is built from this patient's records through the same
+    # rule engines the rest of the site uses. No card is written in advance,
+    # so a patient with nothing to flag gets no flags.
+    # -------------------------------------------------------------------------
+
+    def _patient_name(self, patient: Dict[str, Any], patient_id: str) -> str:
+        for name in patient.get("name", []):
+            full = f"{' '.join(name.get('given', []))} {name.get('family', '')}".strip()
+            if full:
+                return full
+        return patient_id
+
+    @staticmethod
+    def _indicator(severity: str) -> str:
+        return {"CRITICAL": "critical", "WARNING": "warning"}.get(severity, "info")
+
     def evaluate_patient_view(self, patient_id: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Handles 'patient-view' hook when a clinician opens a patient's chart."""
-        cards = []
+        """Handles 'patient-view': what the record itself flags when the chart opens."""
+        from healthgraph.core.cds import evaluate_cds_rules, evaluate_hcc_and_hedis_gaps
+
         patient = self.repo.get_patient(patient_id)
         if not patient:
             return {"cards": []}
+        patient_name = self._patient_name(patient, patient_id)
+        cards: List[Dict[str, Any]] = []
 
-        patient_name = "Patient"
-        for name in patient.get("name", []):
-            family = name.get("family", "")
-            given = " ".join(name.get("given", []))
-            patient_name = f"{given} {family}".strip()
-
-        # Check for HCC Recapture gaps (e.g. Vance)
-        if patient_id == "PAT-VANCE-01":
+        for alert in evaluate_cds_rules(patient_id, self.repo):
             cards.append({
                 "uuid": str(uuid.uuid4()),
-                "summary": "HCC Recapture Alert: Type 2 Diabetes with Chronic Kidney Disease (CMS-HCC V28)",
+                "summary": alert["title"],
+                "indicator": self._indicator(alert.get("severity", "INFO")),
+                "source": {"label": alert.get("guideline", "HealthGraph rule engine"), "url": "https://healthgraph.dev/cds"},
+                "detail": f"{alert['summary']} {alert.get('recommendation', '')}".strip(),
+                "links": [{"label": "Open patient dossier", "url": f"/dossier?patient={patient_id}", "type": "smart"}],
+            })
+
+        quality = evaluate_hcc_and_hedis_gaps(patient_id, self.repo)
+        for gap in quality["hedisGaps"]:
+            if gap["status"] != "GAP":
+                continue
+            cards.append({
+                "uuid": str(uuid.uuid4()),
+                "summary": f"Quality gap: {gap['measureName']} ({gap['measureId']})",
                 "indicator": "warning",
-                "source": {
-                    "label": "HealthGraph HCC Sentinel",
-                    "url": "https://healthgraph.dev/cds/hcc"
-                },
-                "detail": f"{patient_name} has documented T2D (E11.9) and stage 3b CKD with eGFR 48 mL/min. CMS-HCC V28 requires annual recertification to retain risk adjustment factor (RAF) weighting of 0.38 ($2,450 capitation value).",
-                "suggestions": [
-                    {
-                        "label": "Re-document CKD Stage 3b & T2D with Manifestations",
-                        "uuid": str(uuid.uuid4()),
-                        "actions": [
-                            {
-                                "type": "create",
-                                "description": "Add confirmed chronic problem list entry with active staging",
-                                "resource": {
-                                    "resourceType": "Condition",
-                                    "clinicalStatus": {"coding": [{"code": "active"}]},
-                                    "code": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "E11.22", "display": "Type 2 diabetes mellitus with diabetic chronic kidney disease"}]}
-                                }
-                            }
-                        ]
-                    }
-                ],
-                "links": [
-                    {
-                        "label": "Launch HealthGraph Dossier",
-                        "url": f"/dossier?patient={patient_id}&tab=hcc",
-                        "type": "smart"
-                    }
-                ]
+                "source": {"label": "HEDIS measure, calculated from this record", "url": "https://healthgraph.dev/hedis"},
+                "detail": gap["detail"],
+                "links": [{"label": "View quality ledger", "url": f"/quality?patient={patient_id}", "type": "smart"}],
             })
 
-            # Check HEDIS Statin / SGLT2 Adherence
+        stale = [f for f in quality["hccFindings"] if f["currentYearStatus"] == "NEEDS_REDOCUMENTATION" and f["hccCategory"].startswith("HCC")]
+        if stale:
+            listed = "; ".join(f"{f['description']} (last documented {f['lastDocumented']})" for f in stale[:3])
             cards.append({
                 "uuid": str(uuid.uuid4()),
-                "summary": "HEDIS Star Measure Gap: Statin Therapy for Patients with Diabetes (SUPD)",
+                "summary": f"{len(stale)} chronic condition(s) not documented in the last 12 months",
                 "indicator": "info",
-                "source": {
-                    "label": "HealthGraph Quality Ledger",
-                    "url": "https://healthgraph.dev/hedis"
-                },
-                "detail": f"{patient_name} (age 58) with T2D has not filled a high/moderate-intensity statin within the measurement year. PDC adherence is currently at 94% on Metformin/Empagliflozin.",
-                "suggestions": [
-                    {
-                        "label": "Initiate Atorvastatin 20mg PO Daily",
-                        "uuid": str(uuid.uuid4())
-                    }
-                ],
-                "links": [
-                    {
-                        "label": "View HEDIS Quality Ledger",
-                        "url": f"/quality?patient={patient_id}",
-                        "type": "smart"
-                    }
-                ]
+                "source": {"label": "CMS-HCC category map, calculated from this record", "url": "https://healthgraph.dev/cds/hcc"},
+                "detail": f"{patient_name}: {listed}. Risk-adjustment payment is not modelled here.",
+                "links": [{"label": "Open patient dossier", "url": f"/dossier?patient={patient_id}&tab=hcc", "type": "smart"}],
             })
 
-        elif patient_id == "PAT-THORNE-02":
+        if not cards:
             cards.append({
                 "uuid": str(uuid.uuid4()),
-                "summary": "Post-STEMI Care Coordination & Dual Antiplatelet Therapy (DAPT) Tracking",
-                "indicator": "critical",
-                "source": {
-                    "label": "HealthGraph Inpatient CDS",
-                    "url": "https://healthgraph.dev/cds/cardio"
-                },
-                "detail": f"{patient_name} is post-CABG x3 following acute anteroseptal STEMI. Verify continuation of DAPT (Ticagrelor + Aspirin) and beta-blocker prior to discharge.",
-                "suggestions": [
-                    {
-                        "label": "Schedule 14-Day Post-Discharge Cardio Echo & Cardiac Rehab",
-                        "uuid": str(uuid.uuid4())
-                    }
-                ],
-                "links": [
-                    {
-                        "label": "Launch Inpatient Timeline",
-                        "url": f"/dossier?patient={patient_id}",
-                        "type": "smart"
-                    }
-                ]
-            })
-        else:
-            cards.append({
-                "uuid": str(uuid.uuid4()),
-                "summary": "Longitudinal Record Complete - All 6 Core USCDI Data Classes Validated",
+                "summary": "No rule in this prototype fires for this patient",
                 "indicator": "info",
-                "source": {
-                    "label": "HealthGraph Interop Guard",
-                    "url": "https://healthgraph.dev"
-                },
-                "detail": f"Verified longitudinal record for {patient_name}. Zero dangling references detected.",
-                "links": [
-                    {
-                        "label": "Open Patient Dossier",
-                        "url": f"/dossier?patient={patient_id}",
-                        "type": "smart"
-                    }
-                ]
+                "source": {"label": "HealthGraph rule engine", "url": "https://healthgraph.dev"},
+                "detail": f"The rules implemented here found nothing to flag on {patient_name}'s record. Other issues may still exist.",
+                "links": [{"label": "Open patient dossier", "url": f"/dossier?patient={patient_id}", "type": "smart"}],
             })
-
         return {"cards": cards}
 
     def evaluate_order_select(self, patient_id: str, selections: List[str], draft_orders: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-        """Handles 'order-select' hook as a clinician selects medication or diagnostic orders."""
-        cards = []
-        selected_text = " ".join(selections).lower()
+        """Handles 'order-select': checks the drug being picked against this patient."""
+        from healthgraph.core.cds import evaluate_prior_auth_readiness
+        from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine
 
-        # Check for GLP-1 or SGLT2i orders
-        if any(term in selected_text for term in ["sglt2", "empagliflozin", "jardiance", "dapagliflozin"]):
-            cards.append({
-                "uuid": str(uuid.uuid4()),
-                "summary": "Da Vinci CRD: Automated Prior-Auth Pre-Flight PASSED (100% Criteria Met)",
-                "indicator": "info",
-                "source": {
-                    "label": "Da Vinci DTR Fast-Track Payer Rules",
-                    "url": "https://hl7.org/fhir/us/davinci-dtr/"
-                },
-                "detail": "Empagliflozin 10mg PO Daily satisfies CMS-0057-F Fast-Track rules: Confirmed T2D (ICD-10 E11.9), HbA1c >= 7.0%, prior Metformin trial verified, and eGFR 48 mL/min within safe renal initiation threshold. Estimated approval latency: < 5 seconds.",
-                "suggestions": [
-                    {
-                        "label": "Attach Pre-Flight Interoperability Certificate to Claim",
-                        "uuid": str(uuid.uuid4())
-                    }
-                ],
-                "links": [
-                    {
-                        "label": "Review DTR Pre-Flight Checklist",
-                        "url": f"/dossier?patient={patient_id}&tab=prior-auth",
-                        "type": "smart"
-                    }
-                ]
-            })
+        cards: List[Dict[str, Any]] = []
+        pgx = PharmacogenomicsEngine(repository=self.repo)
 
-        elif any(term in selected_text for term in ["semaglutide", "ozempic", "wegovy", "glp-1", "mounjaro", "tirzepatide"]):
-            cards.append({
-                "uuid": str(uuid.uuid4()),
-                "summary": "Prior-Auth Notice: Step Therapy Requirement & Formulation Criteria",
-                "indicator": "warning",
-                "source": {
-                    "label": "Payer Commercial Formulary Policy #PA-GLP1-2026",
-                    "url": "https://healthgraph.dev/formulary"
-                },
-                "detail": "Selected GLP-1 Receptor Agonist requires documented failure of first-line metformin therapy and HbA1c > 7.5% within 90 days. For Patient Vance, documented HbA1c is 7.0% under combination therapy. Step-therapy documentation will be required.",
-                "suggestions": [
-                    {
-                        "label": "Switch to Formulary SGLT2 Inhibitor (Empagliflozin 10mg - Tier 2 Preferred)",
-                        "uuid": str(uuid.uuid4())
-                    },
-                    {
-                        "label": "Submit Clinical Justification for Cardiovascular Risk Reduction",
-                        "uuid": str(uuid.uuid4())
-                    }
-                ],
-                "links": [
-                    {
-                        "label": "Launch Prior-Auth Assistant",
-                        "url": f"/dossier?patient={patient_id}&tab=prior-auth",
-                        "type": "smart"
-                    }
-                ]
-            })
+        for selection in selections or []:
+            drug = str(selection)
+            check = pgx.pre_order_cds_check(patient_id=patient_id, drug_name=drug)
+            status = check["safety_status"]
+            if status in ("CONTRAINDICATED", "WARNING"):
+                worst = check["alerts"][0]
+                cards.append({
+                    "uuid": str(uuid.uuid4()),
+                    "summary": f"Genetic conflict: {worst['gene']} {worst['phenotype']} and {drug}",
+                    "indicator": "critical" if status == "CONTRAINDICATED" else "warning",
+                    "source": {"label": f"CPIC {worst['cpic_level']}", "url": "https://cpicpgx.org"},
+                    "detail": f"{worst['clinical_risk']} {worst['recommendation']}",
+                    "links": [{"label": "Open the genetics lab", "url": f"/pgx?patient={patient_id}", "type": "smart"}],
+                })
+            elif status == "NOT_ASSESSED":
+                cards.append({
+                    "uuid": str(uuid.uuid4()),
+                    "summary": f"Not assessed: no genetic result for {', '.join(check['genes_missing'])}",
+                    "indicator": "warning",
+                    "source": {"label": "CPIC Level A/B catalogue", "url": "https://cpicpgx.org"},
+                    "detail": f"{drug} depends on a gene this patient has no result for. This is not a safety clearance.",
+                    "links": [{"label": "Open the genetics lab", "url": f"/pgx?patient={patient_id}", "type": "smart"}],
+                })
 
-        elif any(term in selected_text for term in ["mri", "cardiac mri", "pet", "ct angiography"]):
-            cards.append({
-                "uuid": str(uuid.uuid4()),
-                "summary": "Diagnostic Imaging Pre-Authorization: Appropriate Use Criteria (AUC)",
-                "indicator": "warning",
-                "source": {
-                    "label": "CMS AUC Clinical Decision Support Mechanism",
-                    "url": "https://qpp.cms.gov"
-                },
-                "detail": "Advanced cardiac imaging requires verified clinical indication. Prior transthoracic echocardiogram (TTE) within past 180 days verified in longitudinal record.",
-                "suggestions": [
-                    {
-                        "label": "Link Prior Echo (2024-03-15 LVEF 45%) as Justification",
-                        "uuid": str(uuid.uuid4())
-                    }
-                ]
-            })
-
-        elif any(term in selected_text for term in ["metformin"]):
-            cards.append({
-                "uuid": str(uuid.uuid4()),
-                "summary": "Renal Dosing Check: eGFR 48 mL/min (Mild-Moderate Reduction)",
-                "indicator": "info",
-                "source": {
-                    "label": "HealthGraph Renal Dosing Safety",
-                    "url": "https://healthgraph.dev/safety"
-                },
-                "detail": "Patient Vance's current eGFR is 48 mL/min/1.73m2. Metformin max recommended dose is 1,000 mg daily. Current prescription aligns with clinical safety guidelines.",
-            })
-
+        readiness = evaluate_prior_auth_readiness(patient_id, self.repo)
+        unmet = [c for c in readiness["criteria"] if c["status"] == "UNMET"]
+        cards.append({
+            "uuid": str(uuid.uuid4()),
+            "summary": (
+                "Documentation complete for a prior-authorisation request"
+                if not unmet else f"{len(unmet)} documentation item(s) missing for a prior-authorisation request"
+            ),
+            "indicator": "info" if not unmet else "warning",
+            "source": {"label": "Da Vinci DTR documentation check", "url": "https://hl7.org/fhir/us/davinci-dtr/"},
+            "detail": readiness["summary"] + (" Missing: " + "; ".join(c["name"] for c in unmet) if unmet else ""),
+            "links": [{"label": "Review the checklist", "url": f"/dossier?patient={patient_id}&tab=prior-auth", "type": "smart"}],
+        })
         return {"cards": cards}
 
     def evaluate_order_sign(self, patient_id: str, orders: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Handles 'order-sign' hook right before clinician digitally signs orders."""
-        cards = []
-        cards.append({
+        """Handles 'order-sign': counts the real hard stops before a signature."""
+        from healthgraph.core.cds import evaluate_cds_rules
+
+        hard_stops = [a for a in evaluate_cds_rules(patient_id, self.repo) if a.get("severity") == "CRITICAL"]
+        drug_names: List[str] = []
+        for order in orders or []:
+            resource = order.get("resource", order) if isinstance(order, dict) else {}
+            concept = resource.get("medicationCodeableConcept", {}) or {}
+            name = concept.get("text") or next((c.get("display", "") for c in concept.get("coding", [])), "")
+            if name:
+                drug_names.append(name)
+
+        if drug_names:
+            from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine
+            pgx = PharmacogenomicsEngine(repository=self.repo)
+            for drug in drug_names:
+                check = pgx.pre_order_cds_check(patient_id=patient_id, drug_name=drug)
+                if check["safety_status"] == "CONTRAINDICATED":
+                    hard_stops.append({
+                        "title": f"{drug} is contraindicated by this patient's genetics",
+                        "summary": check["alerts"][0]["clinical_risk"],
+                    })
+
+        if hard_stops:
+            listed = "; ".join(stop["title"] for stop in hard_stops[:4])
+            return {"cards": [{
+                "uuid": str(uuid.uuid4()),
+                "summary": f"Pre-signature check: {len(hard_stops)} hard stop(s)",
+                "indicator": "critical",
+                "source": {"label": "HealthGraph rule engine", "url": "https://healthgraph.dev"},
+                "detail": f"Resolve before signing: {listed}.",
+                "suggestions": [],
+            }]}
+
+        checked = "the rules in this prototype" if not drug_names else f"{len(drug_names)} order(s) against the rules in this prototype"
+        return {"cards": [{
             "uuid": str(uuid.uuid4()),
-            "summary": "Pre-Signature Verification: 0 Hard Stops Detected",
+            "summary": "Pre-signature check: no hard stop found",
             "indicator": "info",
-            "source": {
-                "label": "HealthGraph Order Sentinel",
-                "url": "https://healthgraph.dev"
-            },
-            "detail": "All selected orders satisfy formulary compliance, drug-drug interaction safety, and medical necessity documentation.",
-            "suggestions": []
-        })
-        return {"cards": cards}
+            "source": {"label": "HealthGraph rule engine", "url": "https://healthgraph.dev"},
+            "detail": (
+                f"Checked {checked}: kidney dosing, genetics and reference integrity. "
+                "Drug-drug interactions and dose ceilings are not implemented here, so this is not a full safety check."
+            ),
+            "suggestions": [],
+        }]}

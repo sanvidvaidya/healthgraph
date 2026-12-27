@@ -40,6 +40,35 @@ class ActuarialEngine:
         }
     }
 
+    @staticmethod
+    def opportunity_roster(repository=None):
+        """Patients in the bundle with a quality gap or a condition needing re-documentation."""
+        from healthgraph.core.cds import evaluate_hcc_and_hedis_gaps
+
+        if repository is None:
+            return []
+        roster = []
+        for patient in repository.get_all_patients():
+            patient_id = patient.get("id")
+            names = patient.get("name") or [{}]
+            name = f"{' '.join(names[0].get('given', []))} {names[0].get('family', '')}".strip() or patient_id
+            quality = evaluate_hcc_and_hedis_gaps(patient_id, repository)
+            gaps = [f"{g['measureName']} ({g['measureId']})" for g in quality["hedisGaps"] if g["status"] == "GAP"]
+            gaps += [
+                f"{f['description']} not documented since {f['lastDocumented']}"
+                for f in quality["hccFindings"]
+                if f["currentYearStatus"] == "NEEDS_REDOCUMENTATION" and f["hccCategory"].startswith("HCC")
+            ]
+            if gaps:
+                roster.append({
+                    "patientId": patient_id,
+                    "name": name,
+                    "birthDate": patient.get("birthDate") or "not recorded",
+                    "unclosedGaps": gaps,
+                    "status": "ACTIONABLE",
+                })
+        return roster
+
     @classmethod
     def simulate_contract(
         cls,
@@ -48,7 +77,8 @@ class ActuarialEngine:
         benchmark_pmpm: float = 850.0,
         hcc_recapture_lift: float = 0.08,  # +0.08 RAF lift
         hedis_star_rating: float = 4.5,    # 3.0 to 5.0 stars
-        ed_reduction_pct: float = 0.12     # 12% avoidable ED reduction
+        ed_reduction_pct: float = 0.12,    # 12% avoidable ED reduction
+        repository=None,                   # the loaded bundle, for the patient roster
     ) -> Dict[str, Any]:
         """
         Calculates exact financial flows, shared savings payouts, and penalty avoidance.
@@ -113,36 +143,10 @@ class ActuarialEngine:
         # Daily Cost of Inaction
         daily_cost_of_inaction = (net_shared_savings + penalty_avoided) / 365.0
 
-        # High opportunity patient attribution list
-        high_opp_patients = [
-            {
-                "patientId": "PAT-VANCE-01",
-                "name": "Harold Vance",
-                "age": 58,
-                "rafLiftOpportunity": "+0.38 RAF",
-                "capitationValue": "$3,876/yr",
-                "unclosedGaps": ["CMS-HCC V28 T2D with CKD 3b Recapture", "HEDIS Statin Adherence (SUPD)"],
-                "status": "ACTIONABLE"
-            },
-            {
-                "patientId": "PAT-THORNE-02",
-                "name": "Arthur Thorne",
-                "age": 64,
-                "rafLiftOpportunity": "+0.44 RAF",
-                "capitationValue": "$4,488/yr",
-                "unclosedGaps": ["CMS-HCC Post-Infarction Cardiomyopathy", "Cardiology Post-CABG Transition (TCM)"],
-                "status": "ACTIONABLE"
-            },
-            {
-                "patientId": "PAT-RIVERA-03",
-                "name": "Elena Rivera",
-                "age": 42,
-                "rafLiftOpportunity": "+0.18 RAF",
-                "capitationValue": "$1,836/yr",
-                "unclosedGaps": ["Hypertension Staging Reconciliation", "Cervical & Breast Cancer Screening Gap"],
-                "status": "ACTIONABLE"
-            }
-        ]
+        # Who in the loaded cohort actually has something open. Without a
+        # repository there is nobody to list, so the roster stays empty rather
+        # than naming patients who are not in the data.
+        high_opp_patients = ActuarialEngine.opportunity_roster(repository)
 
         return {
             "contract": model,
@@ -165,5 +169,9 @@ class ActuarialEngine:
                 "downsidePenaltyAvoided": round(penalty_avoided, 2),
                 "dailyCostOfInaction": round(daily_cost_of_inaction, 2)
             },
-            "highOpportunityPatients": high_opp_patients
+            "highOpportunityPatients": high_opp_patients,
+            "rosterNote": (
+                "Patients are listed from the loaded bundle. Per-patient payment values are not shown: "
+                "they depend on a plan contract this prototype does not hold."
+            ),
         }

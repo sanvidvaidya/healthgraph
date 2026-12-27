@@ -575,7 +575,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               background: 'rgba(168, 85, 247, 0.15)',
               color: 'var(--purple)'
             }}>
-              {medRecData.overallPdcAdherence}
+              {medRecData.overallPdcAdherence ?? 'No claims data'}
             </span>
           )}
         </button>
@@ -995,9 +995,9 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>FINANCIAL DENIAL AVOIDANCE</div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--emerald)', fontFamily: 'var(--font-sans)', marginTop: '2px' }}>
-                  {priorAuthData.denialRiskAvoided}
+                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>COST IMPACT</div>
+                <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px', lineHeight: 1.4 }}>
+                  {priorAuthData.costImpact ?? priorAuthData.costImpactNote}
                 </div>
               </div>
             </div>
@@ -1168,7 +1168,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                         </span>
                       </td>
                       <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--ink-primary)', fontFamily: 'var(--font-mono)' }}>
-                        {h.estimatedCapitationValue}
+                        {h.estimatedCapitationValue ?? 'Not modelled'}
                       </td>
                       <td style={{ padding: '10px 12px', color: 'var(--ink-secondary)', fontSize: '11.5px' }}>
                         {h.action}
@@ -1228,7 +1228,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                       {g.status}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--indigo)', fontWeight: 600, marginTop: '2px' }}>
-                      {g.qualityScoreImpact}
+                      {g.qualityScoreImpact ?? ''}
                     </div>
                   </div>
                 </div>
@@ -1276,8 +1276,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             }}>
               <div>
                 <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>OVERALL PDC ADHERENCE</div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--purple)', fontFamily: 'var(--font-sans)', marginTop: '2px' }}>
-                  {medRecData.overallPdcAdherence}
+                <div style={{ fontSize: medRecData.overallPdcAdherence ? '22px' : '12.5px', fontWeight: medRecData.overallPdcAdherence ? 700 : 400, color: medRecData.overallPdcAdherence ? 'var(--purple)' : 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px', lineHeight: 1.4 }}>
+                  {medRecData.overallPdcAdherence ?? medRecData.adherenceNote}
                 </div>
               </div>
               <div>
@@ -1335,7 +1335,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontSize: '12px', fontWeight: 700, color: m.adherent ? 'var(--emerald)' : 'var(--rose)', fontFamily: 'var(--font-mono)' }}>
-                        {m.pdcPercentage}% PDC
+                        {m.pdcPercentage === null || m.pdcPercentage === undefined ? 'PDC n/a' : `${m.pdcPercentage}% PDC`}
                       </div>
                       <div style={{ fontSize: '10px', color: 'var(--ink-muted)' }}>
                         {m.adherent ? 'Adherence Met' : 'Gap Detected'}

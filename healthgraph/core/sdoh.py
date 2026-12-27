@@ -86,9 +86,11 @@ GRAVITY_SCREENING_CATALOG = [
 ]
 
 
+# These are screening answers shipped with the synthetic cohort, not findings
+# calculated from the FHIR records. ``get_patient_sdoh`` labels them as such.
 PATIENT_SDOH_PROFILES: Dict[str, Dict[str, Any]] = {
     "PAT-VANCE-01": {
-        "patient_name": "Harold Vance",
+        "patient_name": "Eleanor Rose Vance",
         "overall_vulnerability_score": 68,
         "vulnerability_tier": "Moderate-High",
         "domains": [
@@ -145,10 +147,10 @@ PATIENT_SDOH_PROFILES: Dict[str, Dict[str, Any]] = {
                 "rationale": "Direct coordinated transport for scheduled eGFR laboratory surveillance and podiatry visits."
             }
         ],
-        "clinical_impact_summary": "Food insecurity increases risk of sulfonylurea/insulin hypoglycemia; transportation barriers compound CKD Stage 3b monitoring delays."
+        "clinical_impact_summary": "Food insecurity increases risk of sulfonylurea/insulin hypoglycemia; transportation barriers compound CKD stage 3a monitoring delays."
     },
-    "PAT-THORNE-01": {
-        "patient_name": "Arthur Thorne",
+    "PAT-THORNE-02": {
+        "patient_name": "Marcus Anthony Thorne",
         "overall_vulnerability_score": 52,
         "vulnerability_tier": "Moderate",
         "domains": [
@@ -204,13 +206,16 @@ class SDOHEngine:
     def get_patient_sdoh(self, patient_id: str) -> Dict[str, Any]:
         """Returns comprehensive SDOH profile, screenings, and closed-loop referrals."""
         if patient_id in PATIENT_SDOH_PROFILES:
-            return PATIENT_SDOH_PROFILES[patient_id]
+            return {
+                **PATIENT_SDOH_PROFILES[patient_id],
+                "dataSource": "Screening answers supplied with the synthetic cohort, not derived from the FHIR records.",
+            }
 
         # Generic baseline for other synthetic patients
         return {
             "patient_name": f"Patient {patient_id}",
-            "overall_vulnerability_score": 18,
-            "vulnerability_tier": "Low",
+            "overall_vulnerability_score": None,
+            "vulnerability_tier": "Not screened",
             "domains": [
                 {
                     "domain": "Food Insecurity",
@@ -235,7 +240,8 @@ class SDOHEngine:
             ],
             "active_zcodes": [],
             "recommended_referrals": [],
-            "clinical_impact_summary": "No critical SDOH risk factors identified on current routine screening."
+            "dataSource": "No screening answers exist for this patient in the synthetic cohort.",
+            "clinical_impact_summary": "No screening has been recorded for this patient, so no social risk can be reported either way."
         }
 
     def evaluate_screening(self, patient_id: str, answers: Dict[str, Any]) -> Dict[str, Any]:

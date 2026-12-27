@@ -315,11 +315,13 @@ class RosettaConverter:
         }
 
         # Extract basic elements using regex for portability and zero extra XML deps
+        # Nothing is assumed about the person: unfound fields stay empty so the
+        # loss audit can report them as missing rather than quietly filling them in.
         patient_id = "PAT-CCDA-EXTRACT"
-        family = "Vance"
-        given = "Harold"
-        gender = "male"
-        birth_date = "1966-04-12"
+        family = ""
+        given = ""
+        gender = "unknown"
+        birth_date = ""
 
         fam_match = re.search(r"<family>([^<]+)</family>", xml_text, re.IGNORECASE)
         if fam_match:

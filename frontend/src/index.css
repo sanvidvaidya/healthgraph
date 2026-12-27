@@ -654,8 +654,18 @@ html.lenis, html.lenis body {
 @media (max-width: 768px) {
   /* Header clean-up for mobile */
   .app-header {
-    padding: 0 10px !important;
+    padding: 6px 10px !important;
     gap: 8px !important;
+    /* The header wraps onto two rows on a narrow screen; a fixed height made
+       its own contents spill over the banner below it. */
+    height: auto !important;
+    min-height: var(--header-height, 48px) !important;
+    flex-wrap: wrap !important;
+    row-gap: 6px !important;
+  }
+  .app-header nav {
+    overflow-x: auto !important;
+    max-width: 100% !important;
   }
   .header-brand-wrap {
     min-width: unset !important;
@@ -821,3 +831,43 @@ html.lenis, html.lenis body {
 @keyframes hg-spin { to { transform: rotate(360deg); } }
 .hg-spin { animation: hg-spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .hg-spin { animation: none; } }
+
+/* ---------------------------------------------------------------------------
+   Phones. Most screens set their column layout inline, so these rules reach
+   those inline values directly and stack everything into one column; without
+   them panels such as the genetics lab are cut off at the right edge.
+   --------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+  [style*="justify-content: space-between"] {
+    flex-wrap: wrap !important;
+    row-gap: 10px !important;
+  }
+  /* Nothing should push the page sideways. */
+  body, #root {
+    overflow-x: hidden !important;
+  }
+  main > div,
+  main section {
+    max-width: 100% !important;
+  }
+  main > div {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+  /* Long identifiers and doses wrap instead of overflowing their card. */
+  main {
+    overflow-wrap: anywhere;
+  }
+
+  /* Rows of small facts wrap onto several lines instead of squeezing. */
+  main [style*="display: flex"][style*="align-items: center"] {
+    flex-wrap: wrap !important;
+  }
+  /* The thin vertical rules between them make no sense once they wrap. */
+  main [style*="width: 1px"][style*="height: 24px"] {
+    display: none !important;
+  }
+}

@@ -132,12 +132,13 @@ class TestBulkDataAndSdoh(unittest.TestCase):
             domains = [c["domain"] for c in catalogs]
             self.assertIn("Food Insecurity", domains)
 
-            # Get Harold Vance SDOH profile
+            # Get Eleanor Vance SDOH profile
             req_sdoh = make_mock_req("/api/sdoh/patient/PAT-VANCE-01", path_params={"id": "PAT-VANCE-01"})
             res_sdoh = await self.service.api_get_patient_sdoh(req_sdoh)
             self.assertEqual(res_sdoh.status_code, 200)
             vance_sdoh = json.loads(res_sdoh.body.decode())
-            self.assertEqual(vance_sdoh["patient_name"], "Harold Vance")
+            # The screening answers must name the patient the FHIR record names.
+            self.assertEqual(vance_sdoh["patient_name"], "Eleanor Rose Vance")
             self.assertEqual(vance_sdoh["vulnerability_tier"], "Moderate-High")
             zcodes = [z["code"] for z in vance_sdoh["active_zcodes"]]
             self.assertIn("Z59.41", zcodes)

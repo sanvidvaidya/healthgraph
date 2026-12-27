@@ -9,17 +9,18 @@ Hi, I am Sanvid and I built HealthGraph to solve a dangerous problem in healthca
 Imagine you visit three different healthcare providers this year:
 - Your family doctor prescribes blood pressure pills.
 - An outpatient lab runs bloodwork and discovers your kidneys are functioning at only 30% capacity.
-- An urgent care clinic prescribes an antibiotic that is known to damage weak kidneys.
+- A cardiology clinic prescribes clopidogrel, a blood thinner, without seeing the genetic test that says your body cannot activate it.
 
-Because these clinics use different software systems that do not share data cleanly, nobody connects the dots. You take the antibiotic and end up in the emergency room with acute kidney injury.
+Because these clinics use different software systems that do not share data cleanly, nobody connects the dots. You take a medicine that cannot work for you, or a dose your kidneys cannot clear, and end up in hospital.
 
 ### How I built HealthGraph to fix that
 I built HealthGraph as a connected medical record system and automated safety checker:
 
 1. **A common clinical language:** It uses HL7 FHIR Release 4 (Fast Healthcare Interoperability Resources), which is the standard data format used by modern hospital systems worldwide.
 2. **A connected graph of patient history:** Instead of keeping records in separate PDFs or flat files, HealthGraph organizes data into a connected graph. It links Patients to Encounters, Lab Observations, Diagnoses, and Active Medications.
-3. **Safety rules with zero guessing:** The safety engine runs in pure Python. When a clinician views a patient profile or enters a medication, HealthGraph checks drug-drug interactions, maximum safe doses, kidney function thresholds, and genetic drug-gene risks. It does not use generative AI or machine learning models that can make up answers. When a drug is unsafe, it displays the exact lab result, medication name, and clinical guideline that triggered the alert.
-4. **Two interfaces:** A web application built with React and interactive visual graphs, alongside a Python Streamlit workbench designed for clinical reviews.
+3. **Safety rules with zero guessing:** The safety engine runs in pure Python. When a clinician views a patient profile or enters a medication, HealthGraph checks kidney function thresholds and genetic drug-gene risks against CPIC and KDIGO guidance. It does not use generative AI or machine learning models that can make up answers. When a drug is unsafe, it displays the exact lab result, medication name, and clinical guideline that triggered the alert. Where no rule covers the order, or the genetic result is missing, it says so rather than reporting the order as safe. Drug-drug interaction checking and dose ceilings are **not** implemented in this prototype.
+4. **A prototype, not a medical device:** It runs on a small synthetic patient bundle that ships with the repository, and nothing in it is cleared for clinical use.
+5. **Two interfaces:** A web application built with React and interactive visual graphs, alongside a Python Streamlit workbench designed for clinical reviews.
 
 ---
 

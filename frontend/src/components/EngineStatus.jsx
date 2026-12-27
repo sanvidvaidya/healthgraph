@@ -75,7 +75,7 @@ export default function EngineStatus() {
         <Cpu size={14} aria-hidden style={{ color: 'var(--spruce)', flexShrink: 0 }} />
         <span style={{ flex: '1 1 260px', minWidth: 0 }}>
           Python {info.pythonVersion} is running this repository's <code>healthgraph</code> code in your browser tab.
-          No server, no pre-written answers. Started in {(info.bootMs / 1000).toFixed(1)} s · synthetic data,{' '}
+          No server. Every figure is computed from the loaded records. Started in {(info.bootMs / 1000).toFixed(1)} s · synthetic data,{' '}
           {info.manifest?.cohort?.patients} patients.
         </span>
         <button type="button" onClick={() => setProofOpen(true)} style={linkBtn('var(--spruce)')}>

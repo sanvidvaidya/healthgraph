@@ -73,7 +73,7 @@ DG1|1||E11.9^Type 2 diabetes mellitus^I10`
     <patientRole>
       <id root="2.16.840.1.113883.4.1" extension="1002384"/>
       <patient>
-        <name><family>Vance</family><given>Harold</given></name>
+        <name><family>Okafor</family><given>Daniel</given></name>
         <administrativeGenderCode code="M" codeSystem="2.16.840.1.113883.5.1"/>
         <birthTime value="19660412"/>
       </patient>
@@ -167,7 +167,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
     if (format === 'ccda') {
       return [
         { seg: 'HEADER', title: 'ClinicalDocument Header', status: 'mapped', detail: 'Realm: US • Effective: 2024-04-12 • Type: CCD R2.1', targetType: 'Bundle' },
-        { seg: 'PATIENT', title: 'recordTarget / patientRole', status: 'mapped', detail: 'Harold Vance (1002384) • Male • DOB 1966-04-12', targetType: 'Patient' },
+        { seg: 'PATIENT', title: 'recordTarget / patientRole', status: 'mapped', detail: 'Daniel Okafor (1002384) • Male • DOB 1966-04-12', targetType: 'Patient' },
         { seg: 'PROBLEM', title: 'ProblemSection / entry', status: 'mapped', detail: 'ICD-10: E11.9 (Type 2 diabetes mellitus)', targetType: 'Condition' },
         { seg: 'NARRATIVE', title: 'Unstructured <text> Blocks', status: 'lost', detail: 'Raw clinical prose lacks discrete LOINC/SNOMED terminology coding', targetType: 'Loss' }
       ];

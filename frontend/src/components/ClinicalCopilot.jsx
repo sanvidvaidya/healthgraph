@@ -21,25 +21,25 @@ import { api } from '../api';
 const PRESET_QUERIES = [
   {
     id: "prior_auth",
-    label: "Verify SGLT2i Prior-Auth Fast-Track Criteria (CMS-0057-F)",
+    label: "Do the records meet the SGLT2 coverage criteria?",
     type: "prior_auth",
     patient: "PAT-VANCE-01"
   },
   {
     id: "ckd_med_safety",
-    label: "Trace Causal Link: CKD Stage 3b vs. Biguanide Dosing Safety",
+    label: "How does kidney function constrain this patient's medicines?",
     type: "ckd_med_safety",
     patient: "PAT-VANCE-01"
   },
   {
     id: "stemi_cabg",
-    label: "Justify Emergency CABG x3 from Serial Biomarkers & ECG",
+    label: "What does the record show about a heart attack and bypass?",
     type: "cabg",
     patient: "PAT-THORNE-02"
   },
   {
     id: "general_provenance",
-    label: "Exhaustive Provenance Audit Across USCDI v3 Data Classes",
+    label: "What is in this record, and does every reference resolve?",
     type: "general",
     patient: "PAT-VANCE-01"
   }
@@ -52,6 +52,18 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  // Patients come from the loaded bundle, so the list can never name someone who is not there.
+  const [patients, setPatients] = useState([]);
+
+  useEffect(() => {
+    api.getPatients()
+      .then(list => setPatients((list || []).map(p => ({ id: p.id, name: p.name || p.id }))))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setPatientId(selectedPatientId);
+  }, [selectedPatientId]);
 
   const runQuery = async (queryType, customText = "") => {
     setIsLoading(true);
@@ -129,11 +141,11 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                 border: '1px solid rgba(99, 102, 241, 0.3)',
                 fontWeight: 600
               }}>
-                Zero-Hallucination Subgraph Proof
+                Answers built only from the loaded records
               </span>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Traverses the multi-directed FHIR knowledge graph to generate clinical explanations with deterministic, clickable node provenance.
+              Walks this patient's own records to answer a question, and shows every record it used. It writes no text in advance and makes no clinical judgement.
             </p>
           </div>
         </div>
@@ -155,8 +167,9 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
               cursor: 'pointer'
             }}
           >
-            <option value="PAT-VANCE-01">Harold Vance (T2D, CKD 3b)</option>
-            <option value="PAT-THORNE-02">Arthur Thorne (Acute STEMI, CABG)</option>
+            {patients.map(p => (
+              <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
+            ))}
           </select>
         </div>
       </div>
@@ -223,7 +236,9 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                 color: '#34D399',
                 border: '1px solid rgba(52, 211, 153, 0.3)'
               }}>
-                100% Grounded
+                {result?.groundingCheck
+                  ? `${result.groundingCheck.citationsResolved}/${result.groundingCheck.citationsChecked} citations resolve`
+                  : 'Citations unchecked'}
               </span>
             </div>
           </div>
@@ -355,7 +370,9 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                 borderRadius: '4px',
                 fontWeight: 600
               }}>
-                Hallucination Risk: 0.0%
+                {result?.groundingCheck?.citationsMissing?.length
+                  ? `${result.groundingCheck.citationsMissing.length} citation(s) missing`
+                  : 'Every citation read back from the bundle'}
               </span>
             </div>
 
@@ -387,6 +404,17 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                 ))}
               </div>
             </div>
+
+            {result?.unmetCriteria?.length > 0 && (
+              <div style={{ marginTop: '16px', padding: '12px 14px', borderRadius: '6px', background: 'var(--amber-light)', border: '1px solid var(--amber)' }}>
+                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--amber)', marginBottom: '6px', textTransform: 'uppercase' }}>
+                  Not evidenced in these records:
+                </div>
+                {result.unmetCriteria.map((u, idx) => (
+                  <div key={idx} style={{ fontSize: '12px', color: 'var(--ink-primary)', lineHeight: 1.5 }}>- {u}</div>
+                ))}
+              </div>
+            )}
 
             {/* Clickable Citations */}
             {result?.citations && result.citations.length > 0 && (

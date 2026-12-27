@@ -75,7 +75,7 @@ const FHIR_SAMPLES = {
     id: "PROV-01",
     target: [{ reference: "Patient/PAT-VANCE-01" }],
     activity: { code: "CREATE" },
-    agent: [{ who: { reference: "Practitioner/PRAC-CHEN-01" } }]
+    agent: [{ who: { reference: "Practitioner/PRAC-CHEN-02" } }]
   }
 };
 
@@ -572,7 +572,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                 }}
               >
                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#2DD4BF', display: 'inline-block' }} />
-                <span>01 · ENTERPRISE FHIR DATA QUALITY & OBSERVABILITY</span>
+                <span>A WORKING PROTOTYPE · RUNS ENTIRELY IN YOUR BROWSER</span>
               </div>
 
               <h1 
@@ -588,12 +588,12 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                   maxWidth: '820px'
                 }}
               >
-                Unifying Fragmented Clinical Records into Actionable Intelligence<br />
+                Catch the prescription that would have harmed the patient<br />
                 <span 
                   className="gradient-text-spruce narrative-hero-subtitle" 
                   style={{ fontSize: 'clamp(17px, 2.1vw, 24px)', fontWeight: 500, display: 'block', marginTop: '10px', lineHeight: 1.35 }}
                 >
-                  Pre-flight referential integrity guards, USCDI v3 conformance, and automated Da Vinci prior-authorization readiness.
+                  HealthGraph reads a patient's records and checks each new order against their genetics, their kidney function and the rest of their history. Every figure here is worked out in your browser from the records on screen.
                 </span>
               </h1>
 
@@ -617,7 +617,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                   color: '#A1A1AA',
                   fontFamily: 'var(--font-mono)'
                 }}>
-                  CMS-0057-F Ready
+                  CMS-0057-F rules modelled
                 </span>
                 <span style={{
                   padding: '3px 10px',
@@ -628,7 +628,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                   color: '#2DD4BF',
                   fontFamily: 'var(--font-mono)'
                 }}>
-                  USCDI v3 / v4 Aligned
+                  USCDI v3 data classes covered
                 </span>
                 <span style={{
                   padding: '3px 10px',
@@ -639,7 +639,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                   color: '#38BDF8',
                   fontFamily: 'var(--font-mono)'
                 }}>
-                  Da Vinci CRD/DTR Prior-Auth
+                  Da Vinci DTR checklist modelled
                 </span>
                 <span style={{
                   padding: '3px 10px',
@@ -654,6 +654,40 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                 </span>
               </div>
 
+              {/* The one thing worth seeing first, and the way into the data. */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '10px', marginBottom: '18px' }}>
+                <button
+                  onClick={() => { setSelectedPatientId('PAT-VANCE-01'); setCurrentTab('pgx'); }}
+                  style={{
+                    padding: '11px 20px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#2DD4BF',
+                    color: '#042F2E',
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  See the catch: a blood thinner that would not work
+                </button>
+                <button
+                  onClick={() => { setSelectedPatientId('PAT-VANCE-01'); setCurrentTab('dossier'); }}
+                  style={{
+                    padding: '11px 20px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(255,255,255,0.25)',
+                    background: 'transparent',
+                    color: '#FFFFFF',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Open a patient record
+                </button>
+              </div>
+
               <div 
                 className="narrative-hero-hint"
                 style={{
@@ -665,7 +699,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                   fontFamily: 'var(--font-mono)'
                 }}
               >
-                <span>Scroll down to inspect enterprise pipeline layers</span>
+                <span>Or scroll to see how the records are put together</span>
                 <ChevronDown size={13} className="bounce" />
               </div>
             </div>
@@ -1632,7 +1666,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                 {(studioMode === 'sandbox' && sandboxAnomaly) ? 'UNRESOLVED REFERENCE' : 'PROVENANCE & PRACTITIONER'}
               </span>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: '#64748B' }}>
-                {(studioMode === 'sandbox' && sandboxAnomaly) ? 'PRAC-UNKNOWN-99' : 'PRAC-CHEN-01'}
+                {(studioMode === 'sandbox' && sandboxAnomaly) ? 'PRAC-UNKNOWN-99' : 'PRAC-CHEN-02'}
               </span>
             </div>
             <div style={{ 

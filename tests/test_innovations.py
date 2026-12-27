@@ -31,7 +31,7 @@ class TestEnterpriseInnovations(unittest.TestCase):
                     "resource": {
                         "resourceType": "Patient",
                         "id": "PAT-VANCE-01",
-                        "name": [{"family": "Vance", "given": ["Harold"]}],
+                        "name": [{"family": "Vance", "given": ["Eleanor", "Rose"]}],
                         "gender": "male",
                         "birthDate": "1966-04-12",
                         "address": [{"postalCode": "10001", "country": "US"}],
@@ -99,15 +99,20 @@ class TestEnterpriseInnovations(unittest.TestCase):
         res = engine.evaluate_patient_view("PAT-VANCE-01")
         self.assertIn("cards", res)
         self.assertGreaterEqual(len(res["cards"]), 1)
-        self.assertEqual(res["cards"][0]["indicator"], "warning")
-        self.assertIn("HCC Recapture Alert", res["cards"][0]["summary"])
+        # Cards come from the rule engine, so they describe this patient's own data.
+        summaries = " ".join(c["summary"] for c in res["cards"])
+        self.assertTrue(
+            any(word in summaries for word in ("Metformin", "HbA1c", "Glycemic", "quality gap", "documented")),
+            f"patient-view cards should reflect the record, got: {summaries}",
+        )
 
     def test_cds_hooks_order_select(self):
         engine = CDSHooksEngine(self.repo, self.store)
         res = engine.evaluate_order_select("PAT-VANCE-01", ["empagliflozin 10mg"])
         self.assertIn("cards", res)
         self.assertGreaterEqual(len(res["cards"]), 1)
-        self.assertIn("Da Vinci CRD", res["cards"][0]["summary"])
+        summaries = " ".join(c["summary"] for c in res["cards"])
+        self.assertIn("prior-authorisation request", summaries)
 
     # 2. Rosetta Stone Tests
     def test_rosetta_hl7v2_parsing_and_loss_audit(self):
@@ -139,7 +144,7 @@ class TestEnterpriseInnovations(unittest.TestCase):
           <recordTarget>
             <patientRole>
               <patient>
-                <name><family>Vance</family><given>Harold</given></name>
+                <name><family>Okafor</family><given>Daniel</given></name>
                 <birthTime value="19660412"/>
               </patient>
             </patientRole>
@@ -166,8 +171,13 @@ class TestEnterpriseInnovations(unittest.TestCase):
         copilot = GraphRAGCopilot(self.repo, self.store, self.graph_engine)
         res = copilot.query("PAT-VANCE-01", "prior_auth")
         self.assertEqual(res["patientId"], "PAT-VANCE-01")
-        self.assertEqual(res["verdict"], "APPROVED_PRE_SUBMISSION")
-        self.assertEqual(res["hallucinationRisk"], "0.0% (Deterministic Subgraph Proof)")
+        self.assertIn(res["verdict"], ("CRITERIA_MET", "DOCUMENTATION_INCOMPLETE"))
+        # Every citation must name a resource that is really in the bundle.
+        check = res["groundingCheck"]
+        self.assertEqual(check["citationsMissing"], [])
+        self.assertEqual(check["citationsChecked"], check["citationsResolved"])
+        for node in res["nodes"]:
+            self.assertTrue(node["verified"], f"node {node['id']} is not in the bundle")
         self.assertGreaterEqual(len(res["nodes"]), 4)
         self.assertGreaterEqual(len(res["edges"]), 3)
         self.assertGreaterEqual(len(res["citations"]), 3)
@@ -209,7 +219,8 @@ class TestEnterpriseInnovations(unittest.TestCase):
         self.assertGreater(fin["netSharedSavingsPayout"], 1000000)
         self.assertEqual(fin["qualityMultiplier"], 1.0)
         self.assertGreater(fin["downsidePenaltyAvoided"], 0)
-        self.assertEqual(len(res["highOpportunityPatients"]), 3)
+        # Without a bundle there is nobody to list, rather than three invented names.
+        self.assertEqual(res["highOpportunityPatients"], [])
 
 
 if __name__ == "__main__":

@@ -444,7 +444,7 @@ class SubscriptionEngine:
                 },
                 "subject": {"reference": f"Patient/{patient_id}"},
                 "authoredOn": now_date,
-                "requester": {"reference": "Practitioner/PRAC-CHEN-01", "display": "Dr. Sarah Chen, MD"}
+                "requester": {"reference": "Practitioner/PRAC-CHEN-02", "display": "Dr. Robert K. Chen, MD"}
             }
 
         elif event_type == "unresolved_provider_order":
