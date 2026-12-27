@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/((?!assets/|pyodide/|engine/|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ]

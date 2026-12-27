@@ -19,10 +19,27 @@ import CommandPalette from './components/CommandPalette';
 import SmartOnFhir from './components/SmartOnFhir';
 import SubscriptionsConsole from './components/SubscriptionsConsole';
 import PharmacogenomicsLab from './components/PharmacogenomicsLab';
+import EngineStatus from './components/EngineStatus';
 import { api } from './api';
 
+const VALID_TABS = new Set([
+  'narrative', 'smart', 'subscriptions', 'pgx', 'ehr-sim', 'rosetta', 'copilot', 'privacy',
+  'actuarial', 'pipeline', 'dossier', 'graph', 'quality', 'terminology', 'api',
+]);
+
 export default function App() {
-  const [currentTab, setCurrentTab] = useState('narrative');
+  const [currentTab, setCurrentTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab && VALID_TABS.has(tab) ? tab : 'narrative';
+  });
+
+  // Keep ?tab= in the address bar so any screen can be linked to directly.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (currentTab === 'narrative') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', currentTab);
+    window.history.replaceState(null, '', url);
+  }, [currentTab]);
   const [selectedPatientId, setSelectedPatientId] = useState('PAT-VANCE-01');
   const [patients, setPatients] = useState([]);
   const [stats, setStats] = useState(null);
@@ -100,6 +117,8 @@ export default function App() {
         onOpenUploader={() => setIsUploaderOpen(true)}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
+
+      <EngineStatus />
 
       {/* Main View Transition Container (Motion) */}
       <main style={{ flex: 1 }}>

@@ -74,6 +74,49 @@ export default function InteropLab({ onSelectResource }) {
     load();
   }, []);
 
+  const [bulkError, setBulkError] = useState('');
+
+  // FHIR Bulk Data: kick off $export, poll the status URL until the manifest is ready.
+  const handleKickoffBulkExport = async () => {
+    setIsExporting(true);
+    setBulkError('');
+    setBulkExportStatus(null);
+    setActiveNdjsonPreview(null);
+    setPreviewContent('');
+    try {
+      const job = await api.startBulkExport(bulkSelectedTypes.join(','));
+      setBulkExportJob(job);
+      let manifest = null;
+      for (let i = 0; i < 20 && !manifest?.output; i += 1) {
+        manifest = await api.pollBulkExportStatus(job.jobId);
+        if (!manifest?.output) await new Promise((r) => setTimeout(r, 500));
+      }
+      if (!manifest?.output) throw new Error('Export job did not finish within 10 seconds');
+      setBulkExportStatus(manifest);
+    } catch (err) {
+      setBulkError(err.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleInspectNdjson = async (url) => {
+    const parts = new URL(url, window.location.origin).pathname.split('/');
+    const file = parts.pop();
+    const jobId = parts.pop();
+    setActiveNdjsonPreview(file);
+    setPreviewContent('Loading…');
+    try {
+      const text = await api.downloadBulkNdjson(jobId, file);
+      const lines = text.trim().split('\n');
+      setPreviewContent(
+        lines.slice(0, 5).join('\n') + (lines.length > 5 ? `\n… ${lines.length - 5} more lines` : ''),
+      );
+    } catch (err) {
+      setPreviewContent(`Download failed: ${err.message}`);
+    }
+  };
+
   const handleInjectChaos = async (key) => {
     setActiveChaosKey(key);
     const sc = chaosScenarios?.[key];
@@ -965,7 +1008,7 @@ export default function InteropLab({ onSelectResource }) {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
               <span className="badge badge-teal" style={{ fontSize: '10px', letterSpacing: '0.06em' }}>
-                ONC § 170.315(g)(10) CERTIFICATION
+                MODELLED ON ONC § 170.315(g)(10)
               </span>
               <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                 SMART/HL7 FHIR BULK DATA ACCESS IG v2.0.0
@@ -1034,6 +1077,12 @@ export default function InteropLab({ onSelectResource }) {
           </div>
         </div>
 
+        {bulkError && (
+          <div role="alert" style={{ padding: '12px 16px', borderRadius: '6px', background: 'var(--crimson-light)', color: 'var(--ink-primary)', fontSize: '12.5px', marginBottom: '12px' }}>
+            Export failed: {bulkError}
+          </div>
+        )}
+
         {/* Active Export Job Details */}
         {bulkExportStatus && (
           <div style={{
@@ -1046,7 +1095,7 @@ export default function InteropLab({ onSelectResource }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <CheckCircle2 size={16} color="var(--emerald)" />
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  Job Completed (HTTP 200 OK) • FHIR Bulk Data Manifest
+                  Job {bulkExportJob?.jobId} completed • FHIR Bulk Data manifest
                 </span>
               </div>
               <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>

@@ -22,31 +22,39 @@ import { api } from '../api';
 export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01', setCurrentTab }) {
   const [subscriptions, setSubscriptions] = useState([]);
   const [auditLog, setAuditLog] = useState([]);
-  const [selectedEvent, setSelectedEvent] = useState('egfr_drop');
+  const [selectedEvent, setSelectedEvent] = useState('renal_drop');
   const [targetPatient, setTargetPatient] = useState(selectedPatientId);
   const [isSimulating, setIsSimulating] = useState(false);
   const [lastSimulation, setLastSimulation] = useState(null);
   const [copiedKey, setCopiedKey] = useState('');
+  const [simError, setSimError] = useState('');
 
   const simulationEvents = [
     {
-      id: 'egfr_drop',
-      name: 'Critical eGFR Decline (< 30 mL/min)',
-      desc: 'Simulates acute nephrotoxicity triggering Metformin lactic acidosis hard stop.',
+      id: 'renal_drop',
+      name: 'Critical eGFR Decline (24 mL/min)',
+      desc: 'Posts a new eGFR Observation of 24 mL/min/1.73m². The renal guard subscription should match and flag active Metformin.',
       defaultPatient: 'PAT-VANCE-01',
       severity: 'CRITICAL'
     },
     {
       id: 'glycemic_spike',
-      name: 'Severe Glycemic Excursion (HbA1c > 10%)',
-      desc: 'Simulates outpatient lab spike requiring rapid regimen intensification.',
+      name: 'HbA1c Spike (9.2%)',
+      desc: 'Posts a new HbA1c Observation of 9.2%. The glycemic trajectory subscription should match.',
       defaultPatient: 'PAT-VANCE-01',
       severity: 'WARNING'
     },
     {
-      id: 'dangling_practitioner',
-      name: 'Dangling Prescriber Attribution',
-      desc: 'Simulates unsigned/unattributed order violating CMS-0057-F prior-auth rules.',
+      id: 'metformin_order',
+      name: 'New Metformin Order',
+      desc: 'Posts a new active Metformin MedicationRequest. The pharmacotherapy safety gate re-checks it against the latest labs.',
+      defaultPatient: 'PAT-VANCE-01',
+      severity: 'WARNING'
+    },
+    {
+      id: 'unresolved_provider_order',
+      name: 'Order From an Unknown Prescriber',
+      desc: 'Posts a MedicationRequest whose requester (Practitioner/PRAC-GHOST-99) does not exist in the record.',
       defaultPatient: 'PAT-ANOMALY-05',
       severity: 'AUDIT_RISK'
     }
@@ -64,22 +72,26 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
       ]);
       const entries = subsBundle?.entry?.map(e => e.resource) || [];
       setSubscriptions(entries);
-      setAuditLog(audit || []);
+      setAuditLog(audit?.audit_entries || []);
     } catch (err) {
       console.error('Failed to load subscriptions/audit:', err);
+      setSimError(err.message);
     }
   };
 
   const handleRunSimulation = async () => {
     setIsSimulating(true);
+    setSimError('');
     try {
       const res = await api.simulateSubscriptionEvent(targetPatient, selectedEvent);
       setLastSimulation(res);
       // Reload audit log
       const audit = await api.getSubscriptionAuditLog(15);
-      setAuditLog(audit || []);
+      setAuditLog(audit?.audit_entries || []);
     } catch (err) {
       console.error('Simulation error:', err);
+      setSimError(err.message);
+      setLastSimulation(null);
     } finally {
       setIsSimulating(false);
     }
@@ -371,7 +383,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
         </div>
 
         {/* Right Column: Live Webhook Dispatch Inspector */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
           {lastSimulation ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.98 }}
@@ -388,12 +400,14 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Activity size={16} color="var(--emerald)" />
                   <span style={{ fontSize: '13.5px', fontWeight: 700 }}>
-                    REST Hook Dispatch Successful: HTTP {lastSimulation.restHookDispatch?.httpStatus} OK
+                    {lastSimulation.matchedSubscriptions?.length
+                      ? `Matched ${lastSimulation.matchedSubscriptions.length} subscription${lastSimulation.matchedSubscriptions.length === 1 ? '' : 's'}: ${lastSimulation.matchedSubscriptions.join(', ')}`
+                      : 'No subscription matched this resource'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                    Latency: {lastSimulation.restHookDispatch?.latencyMs}ms
+                    {lastSimulation.resourceId} · {lastSimulation.auditId}
                   </span>
                   <span style={{ 
                     fontSize: '10px', 
@@ -404,69 +418,77 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                     color: 'var(--emerald)',
                     fontWeight: 700 
                   }}>
-                    HMAC Verified
+                    HMAC-SHA256 signed
                   </span>
                 </div>
               </div>
 
-              {/* Clinical Impact Alert Box */}
-              {lastSimulation.clinicalImpact && (
-                <div style={{
-                  padding: '12px 14px',
-                  borderRadius: '6px',
-                  background: lastSimulation.clinicalImpact.alertSeverity === 'CRITICAL' ? 'var(--crimson-light)' : 'var(--amber-light)',
-                  border: `1px solid ${lastSimulation.clinicalImpact.alertSeverity === 'CRITICAL' ? 'rgba(225, 29, 72, 0.25)' : 'rgba(217, 119, 6, 0.25)'}`,
-                  marginBottom: '14px'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <AlertTriangle size={15} color={lastSimulation.clinicalImpact.alertSeverity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)'} style={{ marginTop: '2px' }} />
-                    <div>
-                      <span style={{ 
-                        fontSize: '11px', 
-                        fontFamily: 'var(--font-mono)', 
-                        fontWeight: 700, 
-                        color: lastSimulation.clinicalImpact.alertSeverity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)',
-                        display: 'block',
-                        marginBottom: '2px'
-                      }}>
-                        AUTOMATED CLINICAL INTERVENTION FIRED
-                      </span>
-                      <span style={{ fontSize: '12.5px', color: 'var(--ink-primary)', lineHeight: 1.4, fontWeight: 500 }}>
-                        {lastSimulation.clinicalImpact.message}
-                      </span>
+              <p style={{ margin: '0 0 12px', fontSize: '11.5px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+                The engine re-ran its clinical rules on the patient's record with the new resource added. Delivery is simulated: the
+                payload is built and signed, but no network request leaves this page.
+              </p>
+
+              {/* Alerts the engine raised */}
+              {(lastSimulation.alerts || []).map((alert) => {
+                const crit = alert.severity === 'CRITICAL';
+                const info = alert.severity === 'INFO';
+                return (
+                  <div key={alert.id} style={{
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    background: crit ? 'var(--crimson-light)' : info ? 'var(--canvas-bg)' : 'var(--amber-light)',
+                    border: `1px solid ${crit ? 'rgba(225, 29, 72, 0.25)' : info ? 'var(--border-hairline)' : 'rgba(217, 119, 6, 0.25)'}`,
+                    marginBottom: '8px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                      <AlertTriangle size={14} color={crit ? 'var(--crimson)' : info ? 'var(--ink-muted)' : 'var(--amber)'} style={{ marginTop: '2px', flexShrink: 0 }} />
+                      <div>
+                        <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: crit ? 'var(--crimson)' : info ? 'var(--ink-muted)' : 'var(--amber)', display: 'block', marginBottom: '2px' }}>
+                          {alert.severity} · {alert.title}
+                        </span>
+                        <span style={{ fontSize: '12.5px', color: 'var(--ink-primary)', lineHeight: 1.4, display: 'block' }}>
+                          {alert.summary}
+                        </span>
+                        <span style={{ fontSize: '11px', color: 'var(--ink-muted)', display: 'block', marginTop: '3px' }}>
+                          Source: {alert.guideline}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })}
+              <div style={{ height: '6px' }} />
 
               {/* Rest Hook Headers & Signature */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', marginBottom: '14px' }}>
-                <div style={{ background: 'var(--canvas-bg)', padding: '10px 12px', borderRadius: '4px', border: '1px solid var(--border-hairline)' }}>
+                {(lastSimulation.dispatches || []).map((d) => (
+                <div key={d.subscriptionId} style={{ background: 'var(--canvas-bg)', padding: '10px 12px', borderRadius: '4px', border: '1px solid var(--border-hairline)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                      X-HealthGraph-Signature (HMAC SHA-256)
+                      {d.subscriptionId} → {d.endpoint} ({d.status.replace('_', ' ')}, not actually sent)
                     </span>
                     <button 
-                      onClick={() => copyToClipboard(lastSimulation.restHookDispatch?.hmacSignature, 'hmac')}
+                      onClick={() => copyToClipboard(d.signature, 'hmac')}
                       style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
                     >
                       {copiedKey === 'hmac' ? <Check size={11} color="var(--emerald)" /> : <Copy size={11} color="var(--ink-muted)" />}
                     </button>
                   </div>
                   <code style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>
-                    {lastSimulation.restHookDispatch?.hmacSignature}
+                    {d.signature}
                   </code>
                 </div>
+                ))}
               </div>
 
               {/* JSON Payload Viewer */}
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                    Dispatched FHIR Event Payload
+                    Raw engine response
                   </span>
                   <button
-                    onClick={() => copyToClipboard(lastSimulation.restHookPayload, 'payload')}
+                    onClick={() => copyToClipboard(lastSimulation, 'payload')}
                     style={{
                       border: 'none',
                       background: 'transparent',
@@ -493,10 +515,14 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                   maxHeight: '180px',
                   overflowY: 'auto'
                 }}>
-                  {JSON.stringify(lastSimulation.restHookPayload, null, 2)}
+                  {JSON.stringify(lastSimulation, null, 2)}
                 </pre>
               </div>
             </motion.div>
+          ) : simError ? (
+            <div role="alert" style={{ background: 'var(--crimson-light)', borderRadius: '8px', border: '1px solid rgba(225, 29, 72, 0.25)', padding: '16px 20px', fontSize: '12.5px', color: 'var(--ink-primary)' }}>
+              <strong style={{ color: 'var(--crimson)' }}>The engine returned an error.</strong> {simError}
+            </div>
           ) : (
             <div style={{
               background: 'var(--surface-white)',
@@ -515,7 +541,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 No Point-of-Care Event Dispatched Yet
               </div>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-muted)', maxWidth: '380px' }}>
-                Select an event scenario on the left and click "Dispatch Point-of-Care Event" to simulate real-time REST-hook payload delivery and signature verification.
+                Select an event scenario on the left and click "Dispatch Point-of-Care Event" to see which subscriptions match, what alerts the engine raises and the signed payload it would deliver.
               </p>
             </div>
           )}
@@ -536,7 +562,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 </span>
               </div>
               <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                Immutable In-Memory Ledger
+                In-memory, resets on reload
               </span>
             </div>
 
@@ -545,11 +571,11 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-hairline)', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '10.5px' }}>
                     <th style={{ padding: '6px 8px' }}>Timestamp</th>
-                    <th style={{ padding: '6px 8px' }}>Event Type</th>
+                    <th style={{ padding: '6px 8px' }}>Resource</th>
                     <th style={{ padding: '6px 8px' }}>Subject</th>
-                    <th style={{ padding: '6px 8px' }}>HTTP</th>
-                    <th style={{ padding: '6px 8px' }}>Latency</th>
-                    <th style={{ padding: '6px 8px' }}>Automated Action</th>
+                    <th style={{ padding: '6px 8px' }}>Matched</th>
+                    <th style={{ padding: '6px 8px' }}>Alerts</th>
+                    <th style={{ padding: '6px 8px' }}>Delivery</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -559,21 +585,22 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                         {new Date(log.timestamp).toLocaleTimeString()}
                       </td>
                       <td style={{ padding: '8px', fontWeight: 600, color: 'var(--ink-primary)' }}>
-                        {log.eventType}
+                        {log.resourceType}
                       </td>
                       <td style={{ padding: '8px', color: 'var(--spruce)' }}>
                         {log.patientId}
                       </td>
-                      <td style={{ padding: '8px' }}>
-                        <span style={{ color: log.httpStatus === 200 ? 'var(--emerald)' : 'var(--crimson)', fontWeight: 600 }}>
-                          {log.httpStatus}
-                        </span>
-                      </td>
                       <td style={{ padding: '8px', color: 'var(--ink-secondary)' }}>
-                        {log.deliveryLatencyMs}ms
+                        {(log.matchedSubscriptions || []).join(', ') || 'none'}
                       </td>
-                      <td style={{ padding: '8px', fontFamily: 'var(--font-sans)', color: 'var(--ink-secondary)', maxWidth: '280px' }}>
-                        {log.actionTaken}
+                      <td style={{ padding: '8px' }}>
+                        <span style={{ color: log.criticalAlerts ? 'var(--crimson)' : 'var(--ink-secondary)', fontWeight: 600 }}>
+                          {log.criticalAlerts} critical
+                        </span>{' '}
+                        / {log.totalAlerts}
+                      </td>
+                      <td style={{ padding: '8px', fontFamily: 'var(--font-sans)', color: 'var(--ink-secondary)' }}>
+                        {(log.dispatches || []).length ? `${log.dispatches.length} signed (simulated)` : 'not sent'}
                       </td>
                     </tr>
                   ))}

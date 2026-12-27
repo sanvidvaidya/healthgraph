@@ -66,7 +66,8 @@ Here are the main capabilities in this release:
                              │
                              ▼
   USER INTERFACES
-  React Web Application (Interactive Graph) | Streamlit Clinical Workbench
+  React web app: talks to the Python server, or runs the same Python
+  package inside the visitor's browser (Pyodide) when no server exists
 ```
 
 ---
@@ -92,17 +93,40 @@ pytest
 ```
 
 ### 4. Launch the application
-To run the Streamlit clinical app:
+Run the Python server, which also serves the built website on port 8000:
 ```bash
-streamlit run app.py
+python app.py
 ```
 
-To run the React frontend:
+Or work on the React site with hot reload:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
+---
+
+## How the Live Website Runs
+
+The public site on Vercel is static hosting, so there is no Python server behind it. Earlier versions hid that by quietly showing pre-written answers whenever the API was missing. That fallback is gone.
+
+Now the page checks once whether a HealthGraph server is answering. If it is (for example `python app.py` or the Docker image), every request goes to that server. If not, the site downloads Pyodide (Python compiled to WebAssembly) and runs this repository's `healthgraph` package in a background worker in your tab. The first visit downloads about 10 MB, and Python starts in roughly 6 to 10 seconds. The bar under the header says which mode you are in.
+
+You can check that it is the same code:
+
+- **Verify source** on that bar lists the SHA-256 hash of every Python file the browser loaded.
+- `tests/test_web_engine_bundle.py` fails if `frontend/public/engine/engine.zip` differs by a single byte from the `healthgraph` folder. After changing Python code, run `python scripts/build_web_engine.py`.
+- `tests/test_web_bridge.py` sends the same 20 read requests and a Copilot query to the HTTP server and to the browser bridge, and checks the answers match.
+- The Pyodide runtime and wheels are downloaded at build time by `frontend/scripts/copy-pyodide.mjs`, which checks every file against Pyodide's published SHA-256 hashes.
+
+What this changes and what it does not:
+
+- Everything is computed by the Python code, on the synthetic cohort of 5 patients. Nothing is sent anywhere. Reloading the page resets the data.
+- SMART discovery really fetches `.well-known/smart-configuration` from the public SMART Health IT sandbox, because that server allows browser requests. The token exchange is still simulated, and no real EHR (Epic, Cerner) is connected.
+- REST-hook subscription deliveries are built and signed, but never actually sent.
+
+Switching on the real engine exposed two screens that only worked with the old pre-written answers. The Subscriptions screen sent event names the engine does not recognise and showed made-up delivery latency. The Interop Lab's Bulk Data button called a function that was never written, which crashed the screen. Both now show what the engine actually returns.
 
 ---
 
