@@ -195,9 +195,9 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                         {res.title || res.code?.text || res.name?.[0]?.text || `${resourceType} Instance`}
                       </h3>
                       <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-                        <span className="badge badge-neutral">Status: {res.status || 'Active'}</span>
+                        <span className="badge badge-neutral">Status: {res.status || 'Not recorded'}</span>
                         {res.category && (
-                          <span className="badge badge-neutral">Category: {res.category[0]?.coding?.[0]?.code || 'Clinical'}</span>
+                          <span className="badge badge-neutral">Category: {res.category[0]?.coding?.[0]?.code || 'Not recorded'}</span>
                         )}
                       </div>
                     </div>
@@ -239,7 +239,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                                 <strong>{c.code}</strong>
                               </div>
                               <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>
-                                {c.display || 'Standard Concept'}
+                                {c.display || 'No display name'}
                               </div>
                             </div>
                           ))}
@@ -408,15 +408,15 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                         </div>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>INGESTION TIMESTAMP</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recordedDate || 'Not recorded'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recordedTime || 'Not recorded'}</div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>RECORDING CLINICIAN</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recorderDisplay || 'Not recorded'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.agentPractitioner || 'Not recorded'}</div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>ORGANIZATION</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.custodianDisplay || 'Not recorded'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.sourceOrganization || 'Not recorded'}</div>
                         </div>
                       </div>
                     </div>
@@ -450,7 +450,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                         <CheckCircle2 size={24} color="var(--emerald)" style={{ margin: '0 auto 8px' }} />
                         <div style={{ fontWeight: 600, color: 'var(--emerald)', fontSize: '14px' }}>Zero Conformance Violations</div>
                         <div style={{ fontSize: '12px', color: 'var(--emerald)', marginTop: '4px' }}>
-                          Structural schema, resource constraints, and interoperability rules are 100% satisfied.
+                          None of the rules in this prototype were broken. It checks a subset of FHIR R4.
                         </div>
                       </div>
                     ) : (

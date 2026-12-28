@@ -1148,13 +1148,13 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                       }}>
                         <div style={{ color: '#C084FC', fontWeight: 600, marginBottom: '8px', display: 'flex', justifyContent: 'space-between' }}>
                           <span>NETWORK TOPOLOGY METRICS</span>
-                          <span style={{ color: '#2DD4BF' }}>65 Nodes</span>
+                          <span style={{ color: '#2DD4BF' }}>66 Nodes</span>
                         </div>
                         <div style={{ color: '#CBD5E1', marginBottom: '4px' }}>
-                          • Relational Edges: 84 Directed Predicates
+                          • Relational Edges: 149 Directed Predicates
                         </div>
                         <div style={{ color: '#CBD5E1', marginBottom: '4px' }}>
-                          • Subject Resolution: 100% Core Verification
+                          • References Resolved: 148 of 149
                         </div>
                         <div style={{ color: '#EF4444', marginBottom: '4px' }}>
                           • Isolated Anomaly: 1 Dangling Practitioner Pointer
@@ -1268,7 +1268,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                           • Temporal Consistency: 98.5% Valid Intervals
                         </div>
                         <div style={{ color: '#CBD5E1', marginBottom: '4px' }}>
-                          • Terminology Binding: 100% Canonical URIs
+                          • Terminology: 87.9% Standard Codes
                         </div>
                         <div style={{ color: '#EF4444', marginBottom: '4px' }}>
                           • Intentional Anomaly: PRAC-UNKNOWN-99 (HTTP 404)
@@ -1694,7 +1694,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
             }}>
               {(studioMode === 'sandbox' && sandboxAnomaly) 
                 ? 'Dangling pointer: Prescribing doctor does not exist in local repository' 
-                : 'Attributed care provider with verified institutional credentials'}
+                : 'Prescriber reference resolves to a record in the sample'}
             </div>
           </div>
         </div>

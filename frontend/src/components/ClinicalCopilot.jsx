@@ -358,7 +358,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={18} color="#059669" />
                 <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>
-                  {result?.verdict || "VERIFIED"}
+                  {result?.verdict || "NO VERDICT"}
                 </span>
               </div>
               <span style={{

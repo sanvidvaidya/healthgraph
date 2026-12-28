@@ -22,7 +22,7 @@ export default function QualityLedger({ onSelectResource }) {
   const [loading, setLoading] = useState(true);
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [dimensionFilter, setDimensionFilter] = useState('ALL');
-  const [isCertificateModalOpen, setIsCertificateModalOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -49,7 +49,8 @@ export default function QualityLedger({ onSelectResource }) {
     );
   }
 
-  const metrics = audit.metrics || {};
+  const metrics = audit.dimensions || {};
+  const badgeFor = (status) => (status === 'PASSED' ? 'badge-ok' : status === 'ERROR' ? 'badge-error' : 'badge-warn');
   const findings = audit.findings || [];
   const readiness = audit.heuristicReadinessIndicator || {};
 
@@ -88,7 +89,7 @@ export default function QualityLedger({ onSelectResource }) {
             </h1>
             <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', maxWidth: '820px', margin: 0, lineHeight: 1.5 }}>
               Real clinical pipelines fail silently when foreign references break or terminology diverges. HealthGraph executes 
-              an automated 4-tier audit evaluating referential graphs, schema syntax, temporal sequences, and coding standard adoption.
+              an automated audit of references, structure, completeness, dates, coding standards and duplicate identities.
             </p>
           </div>
           
@@ -105,15 +106,15 @@ export default function QualityLedger({ onSelectResource }) {
             }}>
               <div>
                 <span style={{ fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', display: 'block' }}>Composite Quality</span>
-                <span style={{ fontSize: '26px', fontWeight: 700, color: 'var(--spruce)' }}>{readiness.score || 98.4}%</span>
+                <span style={{ fontSize: '26px', fontWeight: 700, color: 'var(--spruce)' }}>{readiness.score ?? '--'}%</span>
               </div>
               <span style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>
-                {readiness.weights || 'Referential 40% • Syntax 30% • Temporal 15% • Terminology 15%'}
+                {readiness.weights}
               </span>
             </div>
 
             <button
-              onClick={() => setIsCertificateModalOpen(true)}
+              onClick={() => setIsReportOpen(true)}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -132,7 +133,7 @@ export default function QualityLedger({ onSelectResource }) {
               }}
             >
               <Award size={16} />
-              <span>Export USCDI Certificate</span>
+              <span>Print quality report</span>
             </button>
           </div>
         </div>
@@ -337,7 +338,7 @@ export default function QualityLedger({ onSelectResource }) {
             {metrics.referentialIntegrity?.resolvedReferences} / {metrics.referentialIntegrity?.totalReferences}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--amber)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
-            1 intentional dangling reference isolated
+            {metrics.referentialIntegrity?.danglingReferences ?? '--'} broken reference(s), planted in the sample on purpose
           </div>
         </div>
 
@@ -347,15 +348,15 @@ export default function QualityLedger({ onSelectResource }) {
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Structural Validity
             </span>
-            <span className="badge badge-ok" style={{ fontSize: '9px' }}>
-              PASS (100%)
+            <span className={`badge ${badgeFor(metrics.structuralValidity?.status)}`} style={{ fontSize: '9px' }}>
+              {metrics.structuralValidity?.percentage ?? '--'}%
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--emerald)' }}>
             {metrics.structuralValidity?.validResources ?? '--'} / {metrics.structuralValidity?.totalResources ?? '--'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--emerald)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
-            Zero FHIR R4 schema faults
+            {metrics.structuralValidity?.invalidResources ?? '--'} record(s) with a structural error
           </div>
         </div>
 
@@ -365,8 +366,8 @@ export default function QualityLedger({ onSelectResource }) {
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Temporal Consistency
             </span>
-            <span className="badge badge-ok" style={{ fontSize: '9px' }}>
-              {metrics.temporalConsistency?.clashes === 0 ? 'CLEAN' : 'MONITORED'}
+            <span className={`badge ${badgeFor(metrics.temporalConsistency?.status)}`} style={{ fontSize: '9px' }}>
+              {metrics.temporalConsistency?.clashes ?? '--'} clash(es)
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--ink-primary)' }}>
@@ -383,7 +384,7 @@ export default function QualityLedger({ onSelectResource }) {
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Terminology Standards
             </span>
-            <span className="badge badge-ok" style={{ fontSize: '9px' }}>
+            <span className={`badge ${badgeFor(metrics.terminologyQuality?.status)}`} style={{ fontSize: '9px' }}>
               {metrics.terminologyQuality?.percentage ?? '--'}%
             </span>
           </div>
@@ -520,8 +521,8 @@ export default function QualityLedger({ onSelectResource }) {
         </table>
       </div>
 
-      {/* Official USCDI Interoperability & Conformance Certificate Modal */}
-      {isCertificateModalOpen && (
+      {/* Printable summary of the audit above */}
+      {isReportOpen && (
         <div style={{
           position: 'fixed',
           inset: 0,
@@ -546,7 +547,7 @@ export default function QualityLedger({ onSelectResource }) {
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
           }}>
             <button
-              onClick={() => setIsCertificateModalOpen(false)}
+              onClick={() => setIsReportOpen(false)}
               style={{
                 position: 'absolute',
                 top: '18px',
@@ -560,17 +561,17 @@ export default function QualityLedger({ onSelectResource }) {
               <X size={20} />
             </button>
 
-            {/* Certificate Header Banner */}
+            {/* Report header */}
             <div style={{ textAlign: 'center', borderBottom: '2px solid var(--border-medium)', paddingBottom: '20px', marginBottom: '24px' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--spruce)', fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.12em', marginBottom: '6px' }}>
                 <Award size={18} />
-                <span>OFFICIAL INTEROPERABILITY &amp; CONFORMANCE CERTIFICATE</span>
+                <span>DATA QUALITY REPORT</span>
               </div>
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '28px', color: 'var(--ink-primary)', margin: '4px 0 8px 0' }}>
-                HealthGraph Verified Conformance Rating
+                What the audit found in the loaded records
               </h2>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
-                CERTIFICATE ID: HG-USCDI-2026-98F-SEC • ISSUED: 2026-09-22
+                Generated {new Date().toLocaleDateString()} • synthetic data • not a certification
               </div>
             </div>
 
@@ -586,32 +587,22 @@ export default function QualityLedger({ onSelectResource }) {
               marginBottom: '24px'
             }}>
               <div>
-                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)', fontWeight: 600 }}>OVERALL CONFORMANCE CLASSIFICATION</div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink-primary)' }}>Grade A (98.4% Conformance)</div>
+                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)', fontWeight: 600 }}>WEIGHTED SCORE</div>
+                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink-primary)' }}>{readiness.score ?? '--'}%</div>
                 <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '2px' }}>{`${metrics.structuralValidity?.validResources ?? '--'} of ${metrics.structuralValidity?.totalResources ?? '--'} resources pass the structural check`}</div>
               </div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
-                <div>SPECIFICATION: HL7 FHIR R4</div>
-                <div>STANDARD: USCDI v3 / v4</div>
+                <div>Checked against a subset of HL7 FHIR R4</div>
               </div>
             </div>
 
-            {/* USCDI v3 Core Element Verification Matrix */}
+            {/* One row per audit dimension, straight from the engine */}
             <div style={{ marginBottom: '24px' }}>
               <h4 style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
-                USCDI V3 DATA CLASS CONFORMANCE VERIFICATION
+                RESULT OF EACH CHECK
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '8px' }}>
-                {[
-                  { name: 'Patient Demographics (MPI)', status: 'PASS', standard: 'FHIR Patient R4' },
-                  { name: 'Clinical Encounter Episodes', status: 'PASS', standard: 'FHIR Encounter R4' },
-                  { name: 'Laboratory Biomarkers & Vitals', status: 'PASS', standard: 'LOINC / Observation' },
-                  { name: 'Problem List & Conditions', status: 'PASS', standard: 'SNOMED CT / ICD-10' },
-                  { name: 'Medication Requests & Orders', status: 'PASS', standard: 'RxNorm / MedRequest' },
-                  { name: 'Diagnostic Imaging & Reports', status: 'PASS', standard: 'DiagnosticReport R4' },
-                  { name: 'Practitioner Author Attribution', status: '98% RESOLVED', standard: 'US Core Provenance' },
-                  { name: 'Prior-Auth Fast Track Gateway', status: 'PASS', standard: 'CMS-0057-F / Da Vinci' }
-                ].map((item, idx) => (
+                {Object.values(metrics).map((item, idx) => (
                   <div
                     key={idx}
                     style={{
@@ -625,18 +616,20 @@ export default function QualityLedger({ onSelectResource }) {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <CheckCircle2 size={13} color="var(--emerald)" />
-                      <span style={{ fontWeight: 500, color: 'var(--ink-primary)' }}>{item.name}</span>
+                      {item.status === 'PASSED'
+                        ? <CheckCircle2 size={13} color="var(--emerald)" />
+                        : <AlertTriangle size={13} color="var(--amber)" />}
+                      <span style={{ fontWeight: 500, color: 'var(--ink-primary)' }}>{item.dimension}</span>
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: 'var(--spruce)', fontWeight: 600 }}>
-                      {item.status}
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: item.status === 'PASSED' ? 'var(--spruce)' : 'var(--amber)', fontWeight: 600 }}>
+                      {item.status}{item.percentage != null ? ` (${item.percentage}%)` : ''}
                     </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Cryptographic Checksum & Legal Attestation */}
+            {/* The engine's own caveat */}
             <div style={{
               padding: '14px',
               background: '#F8FAFC',
@@ -648,8 +641,7 @@ export default function QualityLedger({ onSelectResource }) {
               lineHeight: 1.5,
               marginBottom: '24px'
             }}>
-              <div>CRYPTOGRAPHIC DIGEST: SHA-256: 4f82b9a716c527e089201bd491726a8f89c0942e124806a3109a15f0134bc981</div>
-              <div style={{ marginTop: '4px' }}>ATTESTATION: Deterministic local validation engine verified zero syntax breaches and 100% schema integrity for USCDI export.</div>
+              <div>{readiness.disclaimer}</div>
             </div>
 
             {/* Action Bar */}
@@ -672,10 +664,10 @@ export default function QualityLedger({ onSelectResource }) {
                 }}
               >
                 <Printer size={15} />
-                <span>Print Certificate / Save as PDF</span>
+                <span>Print / save as PDF</span>
               </button>
               <button
-                onClick={() => setIsCertificateModalOpen(false)}
+                onClick={() => setIsReportOpen(false)}
                 style={{
                   padding: '10px 18px',
                   background: 'var(--surface-white)',

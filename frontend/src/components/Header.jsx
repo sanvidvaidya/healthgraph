@@ -339,9 +339,9 @@ export default function Header({
           fontFamily: 'var(--font-mono)',
           color: 'var(--ink-secondary)'
         }}>
-          <span>{stats?.totalResources || 65} res</span>
+          <span>{stats?.totalResources ?? '--'} records</span>
           <span style={{ color: 'var(--border-strong)' }}>•</span>
-          <span style={{ color: 'var(--emerald)', fontWeight: 600 }}>98.0% ref</span>
+          <span style={{ fontWeight: 600 }}>{stats?.danglingReferencesCount ?? '--'} broken link(s)</span>
         </div>
       </div>
     </header>

@@ -116,3 +116,30 @@ class TestScreensMatchEngine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_quality_and_provenance_screens_read_fields_the_engine_sends():
+    """These screens once read names the engine never sends, so they showed
+    dashes, "Not recorded", or invented fallbacks."""
+    import re
+    from starlette.testclient import TestClient
+    from healthgraph.app import app
+
+    def source(name):
+        with open(os.path.join(COMPONENTS, name), encoding="utf-8") as handle:
+            return handle.read()
+
+    client = TestClient(app)
+    audit = client.get("/api/quality/audit").json()
+    page = source("QualityLedger.jsx")
+    assert "audit.dimensions" in page
+    used = set(re.findall(r"metrics\.(\w+)\?\.(\w+)", page))
+    assert used
+    for dimension, field in used:
+        assert field in audit["dimensions"][dimension], (dimension, field)
+    for invented in ("SHA-256", "Grade A", "CERTIFICATE ID", "98.4"):
+        assert invented not in page
+
+    stages = client.get("/api/interop/pipeline").json()["stages"]
+    record = next(s["provenanceRecord"] for s in stages if "provenanceRecord" in s)
+    fields = set(re.findall(r"\{prov\.(\w+) \|\|", source("ResourceInspector.jsx")))
+    assert fields and fields <= set(record), fields - set(record)

@@ -735,19 +735,19 @@ export default function InteropLab({ onSelectResource }) {
                   <div style={{ padding: '16px', background: 'var(--surface-recessed)', borderRadius: '6px', textAlign: 'center' }}>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>TOTAL OUTBOUND REFERENCES</div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '28px', fontWeight: 700, color: 'var(--spruce)' }}>
-                      {curr.metrics?.totalReferences || 49}
+                      {curr.metrics?.totalReferences ?? '--'}
                     </div>
                   </div>
                   <div style={{ padding: '16px', background: 'var(--surface-recessed)', borderRadius: '6px', textAlign: 'center' }}>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>RESOLVED REFERENCES</div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '28px', fontWeight: 700, color: 'var(--emerald)' }}>
-                      {(curr.metrics?.totalReferences || 49) - (curr.metrics?.danglingCount || 1)}
+                      {curr.metrics ? curr.metrics.totalReferences - curr.metrics.danglingCount : '--'}
                     </div>
                   </div>
                   <div style={{ padding: '16px', background: 'var(--surface-recessed)', borderRadius: '6px', textAlign: 'center' }}>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>DANGLING REFERENCES (QA FLAG)</div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '28px', fontWeight: 700, color: 'var(--amber)' }}>
-                      {curr.metrics?.danglingCount || 1}
+                      {curr.metrics?.danglingCount ?? '--'}
                     </div>
                   </div>
                 </div>
@@ -826,9 +826,9 @@ export default function InteropLab({ onSelectResource }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div>
                     <span className={`badge ${anomalyMode ? 'badge-warn' : 'badge-ok'}`}>
-                      STATUS: {anomalyMode ? 'TRANSFER REVIEW REQUIRED' : 'TRANSFER READY'}
+                      STATUS: {anomalyMode ? 'TRANSFER REVIEW REQUIRED' : (curr.transferAssessment?.transferStatus || '--').replace(/_/g, ' ')}
                     </span>
-                    <span style={{ marginLeft: '8px', fontWeight: 600 }}>Score: {anomalyMode ? '70%' : '95%'}</span>
+                    <span style={{ marginLeft: '8px', fontWeight: 600 }}>{anomalyMode ? '' : `${(curr.transferAssessment?.checks || []).filter(c => c.passed).length} of ${(curr.transferAssessment?.checks || []).length} checks passed`}</span>
                   </div>
                   <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                     TARGET: {anomalyMode ? 'PAT-ANOMALY-05' : 'PAT-VANCE-01'}
@@ -837,7 +837,7 @@ export default function InteropLab({ onSelectResource }) {
                 <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginBottom: '8px' }}>
                   {anomalyMode 
                     ? '1 unresolved practitioner reference and 1 timestamp clash prevent automated transfer.'
-                    : (curr.transferAssessment?.summary || 'All core clinical data complete. All patient references resolve with standard coding.')}
+                    : (curr.transferAssessment?.reasons || []).join(' ')}
                 </p>
                 <div style={{ fontSize: '11px', color: 'var(--ink-muted)', fontStyle: 'italic' }}>
                   *Disclaimer: This evaluation assesses information-system interoperability readiness, NOT clinical transport or discharge safety.
