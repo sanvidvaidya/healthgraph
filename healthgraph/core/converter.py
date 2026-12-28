@@ -38,10 +38,14 @@ class RosettaConverter:
         }
 
         patient_id = "PAT-IMPORT-HL7"
-        patient_name_family = "Unknown"
-        patient_name_given = "Patient"
-        birth_date = "1970-01-01"
-        gender = "unknown"
+        # Nothing is filled in with a guess. A field the message does not carry
+        # stays empty and is listed as not converted, because a made-up birth
+        # date or diagnosis is worse than a gap.
+        patient_name_family = None
+        patient_name_given = None
+        birth_date = None
+        gender = None
+        handled_segments = {"MSH", "PID", "PV1", "OBR", "OBX", "DG1", "NTE"}
 
         # 1. Process MSH
         msh = segments.get("MSH", [[]])[0] if "MSH" in segments else []
@@ -81,8 +85,8 @@ class RosettaConverter:
             # PID-5 (Patient Name)
             if len(pid) > 5 and pid[5]:
                 name_parts = pid[5].split("^")
-                patient_name_family = name_parts[0] if len(name_parts) > 0 else "Patient"
-                patient_name_given = name_parts[1] if len(name_parts) > 1 else "Unknown"
+                patient_name_family = name_parts[0] if name_parts and name_parts[0] else None
+                patient_name_given = name_parts[1] if len(name_parts) > 1 and name_parts[1] else None
                 audit_details["mapped"].append({
                     "field": "PID-5 (Patient Name)",
                     "sourceValue": pid[5],
@@ -108,7 +112,7 @@ class RosettaConverter:
             # PID-8 (Gender)
             if len(pid) > 8 and pid[8]:
                 g_code = pid[8].upper()
-                gender = "male" if g_code == "M" else "female" if g_code == "F" else "other"
+                gender = {"M": "male", "F": "female", "O": "other", "U": "unknown"}.get(g_code, "unknown")
                 audit_details["mapped"].append({
                     "field": "PID-8 (Administrative Sex)",
                     "sourceValue": pid[8],
@@ -131,11 +135,37 @@ class RosettaConverter:
             "resourceType": "Patient",
             "id": patient_id,
             "identifier": [{"system": "http://hospital.smarthealth.org/mrn", "value": patient_id}],
-            "name": [{"family": patient_name_family, "given": [patient_name_given]}],
-            "gender": gender,
-            "birthDate": birth_date,
-            "active": True
+            "active": True,
         }
+        if patient_name_family or patient_name_given:
+            name_entry: Dict[str, Any] = {}
+            if patient_name_family:
+                name_entry["family"] = patient_name_family
+            if patient_name_given:
+                name_entry["given"] = [patient_name_given]
+            patient_resource["name"] = [name_entry]
+        else:
+            audit_details["lost"].append({
+                "field": "PID-5 (Patient Name)", "sourceValue": "(not in the message)",
+                "fhirTarget": "Patient.name", "status": "LOST",
+                "notes": "The message carries no patient name, so none was written.",
+            })
+        if gender:
+            patient_resource["gender"] = gender
+        else:
+            audit_details["lost"].append({
+                "field": "PID-8 (Administrative Sex)", "sourceValue": "(not in the message)",
+                "fhirTarget": "Patient.gender", "status": "LOST",
+                "notes": "No sex in the message, so the field was left out.",
+            })
+        if birth_date:
+            patient_resource["birthDate"] = birth_date
+        else:
+            audit_details["lost"].append({
+                "field": "PID-7 (Date/Time of Birth)", "sourceValue": "(not in the message)",
+                "fhirTarget": "Patient.birthDate", "status": "LOST",
+                "notes": "No birth date in the message. It was left out rather than guessed.",
+            })
         bundle_entries.append({"resource": patient_resource})
 
         # 3. Process PV1 (Patient Visit / Encounter)
@@ -174,24 +204,42 @@ class RosettaConverter:
             for idx, obx in enumerate(segments["OBX"]):
                 obs_id = f"OBS-{patient_id}-{idx + 1}"
                 # OBX-3: Observation Identifier (e.g. 4548-4^Hemoglobin A1c^LN)
-                loinc_code = "4548-4"
-                display_name = "Laboratory Observation"
+                loinc_code = None
+                display_name = None
                 if len(obx) > 3 and obx[3]:
                     code_parts = obx[3].split("^")
-                    loinc_code = code_parts[0]
+                    loinc_code = code_parts[0] or None
                     if len(code_parts) > 1 and code_parts[1]:
                         display_name = code_parts[1]
+                if not loinc_code:
+                    # No test code means there is nothing to record: an invented
+                    # LOINC used to turn an unnamed result into an HbA1c.
+                    audit_details["lost"].append({
+                        "field": f"OBX[{idx+1}] (Observation)", "sourceValue": "|".join(obx)[:120],
+                        "fhirTarget": "N/A (Dropped)", "status": "LOST",
+                        "notes": "No test code in OBX-3, so no Observation was created.",
+                    })
+                    continue
                 # OBX-5: Observation Value
-                obs_val = 0.0
+                obs_val = None
                 if len(obx) > 5 and obx[5]:
                     try:
                         obs_val = float(obx[5])
                     except ValueError:
                         obs_val = obx[5]
                 # OBX-6: Units (e.g. % or mg/dL)
-                obs_unit = "%"
+                obs_unit = None
                 if len(obx) > 6 and obx[6]:
-                    obs_unit = obx[6].split("^")[0]
+                    obs_unit = obx[6].split("^")[0] or None
+                # OBX-14: when the result was taken. Stamping today's date on an
+                # old result made every imported lab look like it was taken now.
+                obs_when = None
+                if len(obx) > 14 and obx[14]:
+                    raw = re.sub(r"[^0-9]", "", obx[14])
+                    if len(raw) >= 8:
+                        obs_when = f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
+                        if len(raw) >= 12:
+                            obs_when += f"T{raw[8:10]}:{raw[10:12]}:00Z"
 
                 obs_resource = {
                     "resourceType": "Observation",
@@ -199,20 +247,34 @@ class RosettaConverter:
                     "status": "final",
                     "code": {
                         "coding": [{"system": "http://loinc.org", "code": loinc_code, "display": display_name}],
-                        "text": display_name
+                        "text": display_name or loinc_code
                     },
                     "subject": {"reference": f"Patient/{patient_id}"},
-                    "effectiveDateTime": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 }
-                if isinstance(obs_val, (int, float)):
-                    obs_resource["valueQuantity"] = {
-                        "value": obs_val,
-                        "unit": obs_unit,
-                        "system": "http://unitsofmeasure.org",
-                        "code": obs_unit
-                    }
+                if obs_when:
+                    obs_resource["effectiveDateTime"] = obs_when
                 else:
+                    audit_details["lost"].append({
+                        "field": f"OBX[{idx+1}]-14 (Observation Date)", "sourceValue": "(not in the message)",
+                        "fhirTarget": "Observation.effectiveDateTime", "status": "LOST",
+                        "notes": "The message gives no date for this result, so none was written.",
+                    })
+                if isinstance(obs_val, (int, float)):
+                    quantity: Dict[str, Any] = {"value": obs_val}
+                    if obs_unit:
+                        quantity.update({"unit": obs_unit, "system": "http://unitsofmeasure.org", "code": obs_unit})
+                    obs_resource["valueQuantity"] = quantity
+                elif obs_val is not None:
                     obs_resource["valueString"] = str(obs_val)
+                else:
+                    obs_resource["dataAbsentReason"] = {"coding": [{
+                        "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason",
+                        "code": "unknown", "display": "Unknown"}]}
+                    audit_details["lost"].append({
+                        "field": f"OBX[{idx+1}]-5 (Observation Value)", "sourceValue": "(empty)",
+                        "fhirTarget": "Observation.value", "status": "LOST",
+                        "notes": "This result has no value in the message. It was left empty, not set to zero.",
+                    })
 
                 bundle_entries.append({"resource": obs_resource})
                 audit_details["mapped"].append({
@@ -227,20 +289,28 @@ class RosettaConverter:
         if "DG1" in segments:
             for idx, dg1 in enumerate(segments["DG1"]):
                 cond_id = f"COND-{patient_id}-{idx + 1}"
-                icd_code = "E11.9"
-                icd_display = "Type 2 diabetes mellitus without complications"
+                icd_code = None
+                icd_display = None
                 if len(dg1) > 3 and dg1[3]:
                     parts = dg1[3].split("^")
-                    icd_code = parts[0]
+                    icd_code = parts[0] or None
                     if len(parts) > 1 and parts[1]:
                         icd_display = parts[1]
+                if not icd_code:
+                    # An empty diagnosis field used to become "Type 2 diabetes".
+                    audit_details["lost"].append({
+                        "field": f"DG1[{idx+1}]-3 (Diagnosis Code)", "sourceValue": "(empty)",
+                        "fhirTarget": "N/A (Dropped)", "status": "LOST",
+                        "notes": "No diagnosis code in the message, so no Condition was created.",
+                    })
+                    continue
                 cond_resource = {
                     "resourceType": "Condition",
                     "id": cond_id,
                     "clinicalStatus": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "active"}]},
                     "code": {
-                        "coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": icd_code, "display": icd_display}],
-                        "text": icd_display
+                        "coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": icd_code, "display": icd_display or icd_code}],
+                        "text": icd_display or icd_code
                     },
                     "subject": {"reference": f"Patient/{patient_id}"}
                 }
@@ -253,8 +323,18 @@ class RosettaConverter:
                     "notes": f"Mapped diagnosis code to US Core Condition resource."
                 })
 
-        # 6. Check for Lost / Truncated Z-segments or custom fields
+        # 6. Everything this converter does not handle, named rather than dropped
+        # in silence. An allergy segment used to vanish without a word.
         for seg_name, list_parts in segments.items():
+            if seg_name not in handled_segments and not seg_name.startswith("Z"):
+                for p in list_parts:
+                    audit_details["lost"].append({
+                        "field": f"{seg_name} (segment not converted)",
+                        "sourceValue": "|".join(p)[:160],
+                        "fhirTarget": "N/A (Dropped)",
+                        "status": "LOST",
+                        "notes": f"This prototype has no mapping for HL7 '{seg_name}' segments, so nothing was created from it.",
+                    })
             if seg_name.startswith("Z"):
                 for p in list_parts:
                     audit_details["lost"].append({

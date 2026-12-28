@@ -8,6 +8,7 @@ Implements:
 
 import copy
 import random
+import re
 import uuid
 import hashlib
 from datetime import datetime, timedelta
@@ -38,8 +39,56 @@ class PrivacyEngine:
         "18. Any other unique identifying number, characteristic, or code"
     ]
 
+    # What this engine actually does to each Safe Harbor identifier. Anything
+    # it does not handle says so, instead of claiming a verified redaction.
+    SAFE_HARBOR_HANDLED = {1, 2, 3, 4, 6, 8, 18}
+
+    DATE_KEYS = {
+        "effectiveDateTime", "onsetDateTime", "recordedDate", "issued", "authoredOn",
+        "start", "end", "date", "occurrenceDateTime", "performedDateTime", "lastUpdated",
+    }
+
     def __init__(self, repo):
         self.repo = repo
+
+    @staticmethod
+    def _name_tokens(patient: Dict[str, Any]) -> List[str]:
+        """Every word of the patient's name, so none survives in free text."""
+        tokens: List[str] = []
+        for name in (patient or {}).get("name", []) or []:
+            tokens.extend([str(g) for g in name.get("given", []) if g])
+            if name.get("family"):
+                tokens.append(str(name["family"]))
+            if name.get("text"):
+                tokens.extend(str(name["text"]).split())
+        return [t for t in {t.strip() for t in tokens} if len(t) > 2]
+
+    def _scrub(self, node: Any, tokens: List[str], shift_days: int, found: Dict[str, int], key: str = "") -> Any:
+        """Walk the whole resource: shift every date, and remove every name.
+
+        The old version only looked at four top-level fields, so a name inside
+        a narrative and a date inside a period came through untouched.
+        """
+        if isinstance(node, dict):
+            return {k: self._scrub(v, tokens, shift_days, found, k) for k, v in node.items()}
+        if isinstance(node, list):
+            return [self._scrub(v, tokens, shift_days, found, key) for v in node]
+        if isinstance(node, str):
+            text = node
+            if key in self.DATE_KEYS:
+                try:
+                    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+                    shifted = parsed + timedelta(days=shift_days)
+                    found["dates"] = found.get("dates", 0) + 1
+                    return shifted.strftime("%Y-%m-%dT%H:%M:%SZ") if "T" in text else shifted.strftime("%Y-%m-%d")
+                except Exception:
+                    return text
+            for token in tokens:
+                if token.lower() in text.lower():
+                    text = re.sub(re.escape(token), "[NAME REMOVED]", text, flags=re.IGNORECASE)
+                    found["names"] = found.get("names", 0) + 1
+            return text
+        return node
 
     def deidentify_patient_record(self, patient_id: str, shift_days: int = -42) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """
@@ -54,6 +103,13 @@ class PrivacyEngine:
         pseudonym_id = f"ANON-{hashlib.sha256(patient_id.encode('utf-8')).hexdigest()[:8].upper()}"
 
         audit_log = []
+        patient_resource = next((x for x in resources if x.get("resourceType") == "Patient"), None)
+        if patient_resource is None:
+            # Some callers list only the patient's clinical resources, so read
+            # the Patient record directly rather than skipping the name sweep.
+            patient_resource = self.repo.get_patient(patient_id) or {}
+        tokens = self._name_tokens(patient_resource)
+        found: Dict[str, int] = {}
 
         for orig in resources:
             r = copy.deepcopy(orig)
@@ -94,6 +150,9 @@ class PrivacyEngine:
                     if r[ref_field].get("reference") == f"Patient/{patient_id}":
                         r[ref_field]["reference"] = f"Patient/{pseudonym_id}"
 
+            # Finally, sweep the whole resource for names and dates the
+            # field-by-field rules above do not reach.
+            r = self._scrub(r, tokens, shift_days, found)
             deidentified_resources.append(r)
 
         bundle = {
@@ -109,11 +168,29 @@ class PrivacyEngine:
             "pseudonymId": pseudonym_id,
             "dateOffsetDays": shift_days,
             "hipaaSafeHarborChecklist": [
-                {"identifier": item, "status": "VERIFIED_REDACTED"} for item in self.SAFE_HARBOR_18
+                {
+                    "identifier": item,
+                    "status": "HANDLED_BY_THIS_PROTOTYPE" if index in self.SAFE_HARBOR_HANDLED else "NOT_CHECKED",
+                    "note": (
+                        "This engine removes or shifts this identifier where it appears in the fields it reads."
+                        if index in self.SAFE_HARBOR_HANDLED else
+                        "Nothing in this prototype looks for this identifier."
+                    ),
+                }
+                for index, item in enumerate(self.SAFE_HARBOR_18, start=1)
             ],
-            "kAnonymity": 12,
-            "lDiversity": 4,
-            "reidentificationRisk": "0.018% (HIPAA Expert Determination Threshold < 0.05%)",
+            "namesRemoved": found.get("names", 0),
+            "datesShifted": found.get("dates", 0),
+            # No re-identification risk figure is given. Working one out needs a
+            # real population to compare against, which this prototype has not
+            # got, so the old fixed "0.018%" was invented.
+            "reidentificationRisk": None,
+            "limits": (
+                "This is a prototype, not a certified de-identification tool. It shifts dates and removes the "
+                "names, contact details and identifiers it can find in the fields it reads. It does not check "
+                "free-text notes for other identifying detail, and it makes no k-anonymity or re-identification "
+                "risk claim."
+            ),
             "auditLog": audit_log
         }
 

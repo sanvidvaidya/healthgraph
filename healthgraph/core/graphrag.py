@@ -129,11 +129,38 @@ class GraphRAGCopilot:
         text = (custom_text or "").lower()
         if query_type == "prior_auth" or "prior-auth" in query_type or "sglt2" in text:
             return self._prior_auth(patient_id, patient_name, patient)
-        if query_type == "ckd_med_safety" or "ckd" in text or "renal" in text:
+        if (query_type == "ckd_med_safety" or "ckd" in text or "renal" in text
+                or "kidney" in text or "metformin" in text or "egfr" in text):
             return self._renal_dosing(patient_id, patient_name, patient)
-        if query_type == "cabg" or "cabg" in text or "stemi" in text:
+        if query_type == "cabg" or "cabg" in text or "stemi" in text or "heart" in text or "cardiac" in text:
             return self._cardiac(patient_id, patient_name, patient)
-        return self._provenance(patient_id, patient_name, patient)
+        if query_type == "provenance" or not custom_text or any(
+            word in text for word in ("record", "reference", "resolve", "provenance", "what is in")
+        ):
+            return self._provenance(patient_id, patient_name, patient)
+        # A question this prototype has no answer for gets told so, instead of
+        # the record-integrity answer dressed up as a reply to it.
+        return self._cannot_answer(patient_id, patient_name, custom_text)
+
+    ANSWERABLE_QUESTIONS = [
+        "Does this patient meet the SGLT2 prior-authorisation criteria?",
+        "How does kidney function constrain this patient's medicines?",
+        "What is the cardiac history, and what follows from it?",
+        "What is in this patient's record, and does every reference resolve?",
+    ]
+
+    def _cannot_answer(self, patient_id: str, patient_name: str, question: str) -> Dict[str, Any]:
+        """Says plainly that the question is outside what this prototype answers."""
+        listed = " ".join(f"{i}. {q}" for i, q in enumerate(self.ANSWERABLE_QUESTIONS, start=1))
+        return self._answer(
+            patient_id, patient_name, question or "(no question)",
+            "This prototype cannot answer that question.",
+            "CANNOT_ANSWER",
+            [{"id": f"Patient/{patient_id}", "label": patient_name, "type": "Patient", "verified": True}],
+            [], [],
+            [f"1. Four questions are implemented here, and this is not one of them: {listed}"],
+            ["The question is outside the four implemented here."],
+        )
 
     def _prior_auth(self, patient_id: str, patient_name: str, patient: Dict[str, Any]) -> Dict[str, Any]:
         """Do this patient's own records meet the SGLT2 coverage criteria?"""
@@ -249,11 +276,13 @@ class GraphRAGCopilot:
 
         obs = egfrs[-1]
         egfr = obs.get("valueQuantity", {}).get("value")
-        # KDIGO stages, read off the measured value rather than assumed.
+        # KDIGO stages, read off the measured value. A normal eGFR is not CKD:
+        # stages 1 and 2 need evidence of kidney damage as well, which this
+        # prototype does not look for, so it does not claim them.
         if egfr >= 90:
-            stage = "stage 1 (normal or high)"
+            stage = "a normal filtration rate (CKD stage 1 also needs evidence of kidney damage, which is not checked here)"
         elif egfr >= 60:
-            stage = "stage 2 (mildly reduced)"
+            stage = "a mildly reduced filtration rate (CKD stage 2 also needs evidence of kidney damage, which is not checked here)"
         elif egfr >= 45:
             stage = "stage 3a (mild to moderate)"
         elif egfr >= 30:
@@ -295,7 +324,7 @@ class GraphRAGCopilot:
         else:
             chain.append("2. No metformin prescription is on file for this patient.")
 
-        thesis = f"The latest eGFR of {egfr} mL/min/1.73m2 puts {patient_name} in CKD {stage}."
+        thesis = f"The latest eGFR of {egfr} mL/min/1.73m2 puts {patient_name} at {stage}."
         return self._answer(
             patient_id, patient_name,
             "How does kidney function constrain this patient's medicines?",

@@ -5,10 +5,119 @@ Evaluates deterministic point-of-care clinical rules, contraindications,
 screening gaps, and referential integrity alerts against the patient FHIR graph.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import Callable, List, Dict, Any, Optional, Tuple
 
 
-def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
+# A result with one of these statuses has been withdrawn: it must never be read
+# as the patient's current state, however recent it is.
+DISCARDED_STATUSES = {"cancelled", "entered-in-error"}
+
+# Units each rule can read, and how to bring them to the unit the rule works in.
+EGFR_UNITS = {"ml/min/1.73m2", "ml/min/{1.73_m2}", "ml/min/1.73 m2", "ml/min", "", None}
+HBA1C_PERCENT_UNITS = {"%", "percent", "", None}
+HBA1C_IFCC_UNITS = {"mmol/mol", "mmol/mol{hb}"}
+
+# Medication statuses that mean the patient is taking the drug now.
+ACTIVE_MEDICATION_STATUSES = {"active", "on-hold", ""}
+
+
+def _observation_when(resource: Dict[str, Any]) -> str:
+    return resource.get("effectiveDateTime") or resource.get("issued") or resource.get("date_recorded") or ""
+
+
+def latest_usable_value(
+    observations: List[Dict[str, Any]],
+    units: Optional[set] = None,
+    convert: Optional[Callable[[float, str], Optional[float]]] = None,
+) -> Tuple[Optional[Dict[str, Any]], Optional[float]]:
+    """The newest result that can actually be read, with its value.
+
+    Skips withdrawn results, results with no number, and results in a unit the
+    rule cannot read. Before this existed, a newer unusable result could hide a
+    dangerous older one: an eGFR marked "entered in error" switched off the
+    metformin alert entirely.
+    """
+    for obs in sorted(observations, key=_observation_when, reverse=True):
+        if str(obs.get("status", "")).lower() in DISCARDED_STATUSES:
+            continue
+        quantity = obs.get("valueQuantity") or {}
+        raw = quantity.get("value")
+        if raw is None:
+            continue
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            continue
+        unit = (quantity.get("unit") or quantity.get("code") or "").strip().lower()
+        if convert is not None:
+            converted = convert(value, unit)
+            if converted is None:
+                continue
+            return obs, converted
+        if units is not None and unit not in units:
+            continue
+        return obs, value
+    return None, None
+
+
+def _hba1c_percent(value: float, unit: str) -> Optional[float]:
+    """HbA1c as a percentage, from either unit it is reported in."""
+    if unit in HBA1C_PERCENT_UNITS:
+        return value
+    if unit in HBA1C_IFCC_UNITS:
+        # NGSP conversion. Reporting 53 mmol/mol as "53%" would be a wild number.
+        return round(0.09148 * value + 2.152, 1)
+    return None
+
+
+def is_active_medication(med: Dict[str, Any]) -> bool:
+    """True when the record says the patient is still taking this medicine."""
+    return str(med.get("status", "")).lower() in ACTIVE_MEDICATION_STATUSES
+
+
+def evaluate_draft_order_risks(patient_id: str, repository, drug_names: List[str]) -> List[Dict[str, Any]]:
+    """Kidney-dosing checks for drugs about to be ordered, not yet on the record.
+
+    The order-signing check used to look only at medicines the patient already
+    takes, so ordering metformin for someone with an eGFR of 22 raised nothing.
+    """
+    found: List[Dict[str, Any]] = []
+    if not drug_names:
+        return found
+    observations = repository.list_resources(resource_type="Observation", patient_id=patient_id) or []
+    egfr_observations = [
+        o for o in observations
+        if any(c.get("code") in ("33914-3", "48642-3", "48643-1", "62238-1") for c in o.get("code", {}).get("coding", []))
+        or "egfr" in (o.get("code", {}).get("text") or "").lower()
+        or "glomerular" in (o.get("code", {}).get("text") or "").lower()
+    ]
+    latest, egfr = latest_usable_value(egfr_observations, units=EGFR_UNITS)
+    for name in drug_names:
+        text = (name or "").lower()
+        if "metformin" not in text:
+            continue
+        if latest is None:
+            found.append({
+                "severity": "WARNING",
+                "title": f"No usable eGFR on file before ordering {name}",
+                "summary": "Metformin dosing depends on kidney function, and this record holds no eGFR that can be read.",
+            })
+        elif egfr < 30.0:
+            found.append({
+                "severity": "CRITICAL",
+                "title": f"{name} is contraindicated at an eGFR of {egfr}",
+                "summary": "Metformin is contraindicated below an eGFR of 30 because of the risk of lactic acidosis.",
+            })
+        elif egfr < 45.0:
+            found.append({
+                "severity": "WARNING",
+                "title": f"{name} should not be started at an eGFR of {egfr}",
+                "summary": "Between 30 and 45, guidance is not to start metformin and to cap an existing dose at 1000 mg a day.",
+            })
+    return found
+
+
+def evaluate_cds_rules(patient_id: str, repository, pgx_engine=None) -> List[Dict[str, Any]]:
     """
     Evaluates clinical decision support rules for a specific patient.
     Returns a list of structured alert objects with severity, rationale, and citations.
@@ -37,7 +146,10 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
         codings = med_concept.get("coding", [])
         codes = [c.get("code", "") for c in codings]
         if "metformin" in text or "860975" in codes or any("metformin" in (c.get("display") or "").lower() for c in codings):
-            metformin_requests.append(med)
+            # A stopped prescription is not a current risk: before this check,
+            # a cancelled metformin order still said "discontinue immediately".
+            if is_active_medication(med):
+                metformin_requests.append(med)
 
     egfr_observations = []
     for obs in observations:
@@ -48,15 +160,11 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
         if any(c in ["33914-3", "48642-3", "48643-1", "62238-1"] for c in codes) or "egfr" in text or "glomerular" in text:
             egfr_observations.append(obs)
 
-    egfr_observations.sort(key=get_date, reverse=True)
-
     if metformin_requests and egfr_observations:
-        latest_egfr = egfr_observations[0]
-        val_qty = latest_egfr.get("valueQuantity", {})
-        val = val_qty.get("value")
-        if val is not None:
+        latest_egfr, egfr_value = latest_usable_value(egfr_observations, units=EGFR_UNITS)
+        if latest_egfr is not None:
             try:
-                egfr_val = float(val)
+                egfr_val = egfr_value
                 med_id = metformin_requests[0].get("id")
                 obs_id = latest_egfr.get("id")
 
@@ -130,13 +238,11 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
             if any(c in ["4548-4", "17856-6"] for c in codes) or "hba1c" in text or "hemoglobin a1c" in text:
                 hba1c_observations.append(obs)
 
-        hba1c_observations.sort(key=get_date, reverse=True)
-        if hba1c_observations:
-            latest_hba1c = hba1c_observations[0]
-            val = latest_hba1c.get("valueQuantity", {}).get("value")
-            if val is not None:
+        latest_hba1c, hba1c_percent = latest_usable_value(hba1c_observations, convert=_hba1c_percent)
+        if latest_hba1c is not None:
+            if hba1c_percent is not None:
                 try:
-                    hba1c_val = float(val)
+                    hba1c_val = hba1c_percent
                     if hba1c_val > 8.0:
                         alerts.append({
                             "id": "CDS-GLYCEMIC-CONTROL-WARN",
@@ -234,7 +340,11 @@ def evaluate_cds_rules(patient_id: str, repository) -> List[Dict[str, Any]]:
     # -------------------------------------------------------------------------
     try:
         from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine
-        pgx_engine = PharmacogenomicsEngine(repository=repository)
+        # The caller passes the engine the rest of the site uses, so an edit made
+        # on one screen is seen by every other. A fresh engine here would rebuild
+        # the built-in demo profile and undo a deleted genetic result.
+        if pgx_engine is None:
+            pgx_engine = PharmacogenomicsEngine(repository=repository)
         pgx_alerts = pgx_engine.evaluate_pgx_safety(patient_id=patient_id, medications=medications)
         for pa in pgx_alerts:
             alerts.append({

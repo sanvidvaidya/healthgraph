@@ -8,6 +8,7 @@ and FDA Table of Pharmacogenomic Biomarkers in Drug Labeling.
 
 from dataclasses import dataclass, field
 import datetime
+import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
@@ -18,6 +19,10 @@ class GenePhenotype:
     phenotype: str  # Ultrarapid, Normal, Intermediate, Poor, Positive, Negative
     activity_score: Optional[float] = None
     loinc_code: Optional[str] = None
+    # False when the record holds a result for this gene that this engine cannot
+    # interpret (missing value, cancelled test, wording it does not know). Such a
+    # gene counts as untested: it must never clear a drug.
+    interpretable: bool = True
 
 
 @dataclass
@@ -36,6 +41,135 @@ class PGxAlert:
     dosage_adjustment_percent: Optional[int]
     fda_black_box_warning: bool
     evidence_citations: List[Dict[str, str]]
+
+
+# Brand names that mean the same drug. Without these a search for "Plavix"
+# finds no rule and the order looks unchecked.
+DRUG_BRAND_NAMES: Dict[str, List[str]] = {
+    "clopidogrel": ["plavix"],
+    "codeine": [],
+    "tramadol": ["ultram", "conzip"],
+    "tamoxifen": ["nolvadex", "soltamox"],
+    "citalopram": ["celexa"],
+    "escitalopram": ["lexapro", "cipralex"],
+    "voriconazole": ["vfend"],
+    "warfarin": ["coumadin", "jantoven"],
+    "simvastatin": ["zocor"],
+    "atorvastatin": ["lipitor"],
+    "abacavir": ["ziagen", "trizivir", "epzicom", "kivexa"],
+    "fluorouracil": ["5-fu", "5 fu", "adrucil", "fluorouracilo"],
+    "capecitabine": ["xeloda"],
+}
+
+# Short forms and wordings that mean one of the phenotypes the catalogue knows.
+PHENOTYPE_SYNONYMS: Dict[str, str] = {
+    "pm": "poor metabolizer",
+    "poor metaboliser": "poor metabolizer",
+    "deficient": "poor metabolizer",
+    "complete deficiency": "poor metabolizer",
+    "im": "intermediate metabolizer",
+    "intermediate metaboliser": "intermediate metabolizer",
+    "partial deficiency": "intermediate metabolizer",
+    "nm": "normal metabolizer",
+    "em": "normal metabolizer",
+    "extensive metabolizer": "normal metabolizer",
+    "normal metaboliser": "normal metabolizer",
+    "um": "ultrarapid metabolizer",
+    "ultra-rapid metabolizer": "ultrarapid metabolizer",
+    "ultra rapid metabolizer": "ultrarapid metabolizer",
+    "rm": "rapid metabolizer",
+    "decreased function": "intermediate function",
+    "possible decreased function": "intermediate function",
+    "low function": "poor function",
+    "poor transporter function": "poor function",
+    "pos": "positive",
+    "neg": "negative",
+    "detected": "positive",
+    "not detected": "negative",
+}
+
+# Every phenotype this engine understands. A result outside this list is kept
+# on the record but treated as untested, because the engine cannot say what it
+# means. Only some of these have a CPIC action; the rest are genuine normal or
+# negative results.
+KNOWN_PHENOTYPES = {
+    "normal metabolizer", "intermediate metabolizer", "poor metabolizer",
+    "ultrarapid metabolizer", "rapid metabolizer",
+    "poor metabolizer / high sensitivity",
+    "normal function", "intermediate function", "poor function", "increased function",
+    "positive", "negative",
+}
+
+
+def is_interpretable_phenotype(gene: str, phenotype: str) -> bool:
+    """True when the engine recognises this result for this gene."""
+    value = _normalise_phenotype(phenotype)
+    if value in UNINTERPRETABLE_PHENOTYPES:
+        return False
+    if value in KNOWN_PHENOTYPES:
+        return True
+    actions = CPIC_RULES.get(gene, {}).get("phenotype_actions", {})
+    return match_phenotype_key(actions, phenotype) is not None
+
+
+# Words that state no usable result. They must never be read as a phenotype.
+UNINTERPRETABLE_PHENOTYPES = {
+    "", "indeterminate", "inconclusive", "unknown", "not determined", "no call",
+    "not reported", "pending", "n/a", "na", "none", "failed", "invalid", "see note",
+}
+
+# Observation statuses that mean the result does not stand.
+DISCARDED_OBSERVATION_STATUSES = {"cancelled", "entered-in-error"}
+
+
+def _normalise_phenotype(text: Optional[str]) -> str:
+    """Lower-case, collapse spaces, and expand a known short form."""
+    cleaned = " ".join(str(text or "").split()).strip().lower().rstrip(".")
+    return PHENOTYPE_SYNONYMS.get(cleaned, cleaned)
+
+
+def _phrase_in(needle: str, haystack: str) -> bool:
+    """True when ``needle`` appears in ``haystack`` as whole words."""
+    if not needle:
+        return False
+    return re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", haystack) is not None
+
+
+def match_phenotype_key(actions: Dict[str, Any], phenotype: str) -> Optional[str]:
+    """The catalogue entry this phenotype means, or ``None`` when nothing fits.
+
+    An empty or unrecognised phenotype matches nothing. The old code compared
+    substrings in both directions, so an empty value matched the first rule in
+    the catalogue and a missing result read as a clear one.
+    """
+    value = _normalise_phenotype(phenotype)
+    if value in UNINTERPRETABLE_PHENOTYPES:
+        return None
+    for key in actions:
+        normalised_key = _normalise_phenotype(key)
+        if value == normalised_key:
+            return key
+    for key in actions:
+        normalised_key = _normalise_phenotype(key)
+        # "Likely Intermediate Metabolizer" means the Intermediate rule, and a
+        # plain "Poor Metabolizer" means "Poor Metabolizer / High Sensitivity".
+        if _phrase_in(normalised_key, value) or _phrase_in(value, normalised_key):
+            return key
+    return None
+
+
+def _drug_matches(drug_key: str, drug_info: Dict[str, Any], text: str, displays: List[str], rx_codes: List[str]) -> bool:
+    """True when this text or code names the drug, brand names included.
+
+    Whole words only, so "nystatin" is not read as a statin.
+    """
+    names = [drug_key] + DRUG_BRAND_NAMES.get(drug_key, [])
+    haystacks = [text] + list(displays)
+    for name in names:
+        for haystack in haystacks:
+            if _phrase_in(name, (haystack or "").lower()):
+                return True
+    return bool(drug_info.get("rxnorm")) and drug_info["rxnorm"] in rx_codes
 
 
 # -----------------------------------------------------------------------------
@@ -310,54 +444,113 @@ DEFAULT_PATIENT_GENOMIC_PROFILES: Dict[str, List[GenePhenotype]] = {
 class PharmacogenomicsEngine:
     """Interprets genomic variants and evaluates CPIC pharmacotherapy rules."""
 
+    # Genes this engine knows, by LOINC code and by the text of the test name.
+    GENE_BY_LOINC = {
+        "92842-4": "CYP2D6",
+        "92841-6": "CYP2C19",
+        "92840-8": "CYP2C9_VKORC1",
+        "92845-7": "SLCO1B1",
+        "49683-6": "HLA-B*57:01",
+        "92847-3": "DPYD",
+    }
+    GENE_BY_NAME = [
+        ("CYP2D6", "CYP2D6"), ("CYP2C19", "CYP2C19"), ("CYP2C9", "CYP2C9_VKORC1"),
+        ("VKORC1", "CYP2C9_VKORC1"), ("SLCO1B1", "SLCO1B1"), ("HLA-B", "HLA-B*57:01"),
+        ("DPYD", "DPYD"),
+    ]
+
     def __init__(self, repository=None):
         self.repository = repository
-        self.in_memory_profiles: Dict[str, List[GenePhenotype]] = dict(DEFAULT_PATIENT_GENOMIC_PROFILES)
+        # Profiles set for this session, for example by the "try to break it"
+        # editor. Kept apart from the built-in demo profiles so that an empty
+        # one means "this patient's result was deleted", not "use the default".
+        self.registered_profiles: Dict[str, List[GenePhenotype]] = {}
 
     def register_patient_profile(self, patient_id: str, phenotypes: List[GenePhenotype]):
         """Store or update genomic phenotypes for a patient."""
-        self.in_memory_profiles[patient_id] = phenotypes
+        self.registered_profiles[patient_id] = phenotypes
+
+    @staticmethod
+    def _gene_of(code_concept: Dict[str, Any]) -> Optional[str]:
+        codes = [c.get("code", "") for c in code_concept.get("coding", [])]
+        for code in codes:
+            if code in PharmacogenomicsEngine.GENE_BY_LOINC:
+                return PharmacogenomicsEngine.GENE_BY_LOINC[code]
+        text = " ".join(
+            [code_concept.get("text") or ""] + [c.get("display") or "" for c in code_concept.get("coding", [])]
+        ).upper()
+        for needle, gene in PharmacogenomicsEngine.GENE_BY_NAME:
+            if needle in text:
+                return gene
+        return None
+
+    @staticmethod
+    def _phenotype_of(obs: Dict[str, Any]) -> str:
+        """The result as written in the record, or "" when there is none.
+
+        Reads a coded result as well as free text. It never invents a value:
+        an unreadable result leaves the gene untested.
+        """
+        if obs.get("valueString"):
+            return str(obs["valueString"])
+        concept = obs.get("valueCodeableConcept") or {}
+        if concept.get("text"):
+            return str(concept["text"])
+        for coding in concept.get("coding", []):
+            if coding.get("display"):
+                return str(coding["display"])
+        return ""
+
+    @staticmethod
+    def _diplotype_of(obs: Dict[str, Any]) -> Optional[str]:
+        for entry in obs.get("interpretation", []) or []:
+            if (entry or {}).get("text"):
+                return str(entry["text"])
+            for coding in (entry or {}).get("coding", []):
+                if coding.get("display"):
+                    return str(coding["display"])
+        for component in obs.get("component", []) or []:
+            concept = (component or {}).get("valueCodeableConcept") or {}
+            if concept.get("text"):
+                return str(concept["text"])
+        return None
 
     def extract_patient_pgx_profile(self, patient_id: str) -> List[GenePhenotype]:
-        """Extract genetic profile from repository FHIR Observations or registered memory."""
-        # 1. Check in-memory store
-        if patient_id in self.in_memory_profiles:
-            return self.in_memory_profiles[patient_id]
+        """This patient's genetic results: the record first, then this session's edits.
 
-        # 2. Check FHIR repository if available
+        A result the engine cannot read is kept and marked ``interpretable=False``
+        so the screens can say the gene was tested but not understood, instead of
+        the old behaviour of calling it a normal result.
+        """
         if self.repository:
-            observations = self.repository.list_resources(resource_type="Observation", patient_id=patient_id)
+            observations = self.repository.list_resources(resource_type="Observation", patient_id=patient_id) or []
             extracted: List[GenePhenotype] = []
             for obs in observations:
-                code_concept = obs.get("code", {})
-                codings = code_concept.get("coding", [])
-                codes = [c.get("code", "") for c in codings]
-                text = (code_concept.get("text") or "").upper()
-
-                gene = None
-                if "92842-4" in codes or "CYP2D6" in text:
-                    gene = "CYP2D6"
-                elif "92841-6" in codes or "CYP2C19" in text:
-                    gene = "CYP2C19"
-                elif "92840-8" in codes or "CYP2C9" in text:
-                    gene = "CYP2C9_VKORC1"
-                elif "92845-7" in codes or "SLCO1B1" in text:
-                    gene = "SLCO1B1"
-                elif "49683-6" in codes or "HLA-B" in text:
-                    gene = "HLA-B*57:01"
-                elif "92847-3" in codes or "DPYD" in text:
-                    gene = "DPYD"
-
-                if gene:
-                    val_str = obs.get("valueString") or obs.get("valueCodeableConcept", {}).get("text") or "Normal Metabolizer"
-                    diplo = obs.get("interpretation", [{}])[0].get("text", "*1/*1")
-                    extracted.append(GenePhenotype(gene=gene, diplotype=diplo, phenotype=val_str))
-
+                gene = self._gene_of(obs.get("code", {}) or {})
+                if not gene:
+                    continue
+                if str(obs.get("status", "")).lower() in DISCARDED_OBSERVATION_STATUSES:
+                    continue
+                phenotype = self._phenotype_of(obs)
+                diplotype = self._diplotype_of(obs)
+                known = is_interpretable_phenotype(gene, phenotype)
+                extracted.append(GenePhenotype(
+                    gene=gene,
+                    diplotype=diplotype or "Not recorded",
+                    phenotype=phenotype or "No result recorded",
+                    loinc_code=next((c.get("code") for c in obs.get("code", {}).get("coding", [])
+                                     if c.get("code") in self.GENE_BY_LOINC), None),
+                    interpretable=known,
+                ))
             if extracted:
                 return extracted
 
-        # Fallback empty profile
-        return []
+        if patient_id in self.registered_profiles:
+            return self.registered_profiles[patient_id]
+
+        # Built-in profiles for the two demo patients, used only when the record
+        # holds no genetic result and nothing was set for this session.
+        return list(DEFAULT_PATIENT_GENOMIC_PROFILES.get(patient_id, []))
 
     def evaluate_pgx_safety(
         self,
@@ -398,24 +591,17 @@ class PharmacogenomicsEngine:
                 patient_gene = gene_map[gene_name]
 
                 for drug_key, drug_info in gene_def["drugs"].items():
-                    drug_match = (
-                        drug_key in med_text
-                        or drug_info["rxnorm"] in rx_codes
-                        or any(drug_key in d for d in displays)
-                    )
-                    if not drug_match:
+                    if not _drug_matches(drug_key, drug_info, med_text, displays, rx_codes):
                         continue
 
-                    # Check if patient phenotype triggers an alert
+                    # A result this engine cannot read is not a result: it raises
+                    # no alert here, and pre_order_cds_check reports it as untested.
+                    if not patient_gene.interpretable:
+                        continue
+
                     actions = gene_def.get("phenotype_actions", {})
-                    matched_action = None
-                    matched_key = None
-                    # Exact or partial match on phenotype
-                    for p_key, action_obj in actions.items():
-                        if p_key.lower() in patient_gene.phenotype.lower() or patient_gene.phenotype.lower() in p_key.lower():
-                            matched_action = action_obj
-                            matched_key = p_key
-                            break
+                    matched_key = match_phenotype_key(actions, patient_gene.phenotype)
+                    matched_action = actions.get(matched_key) if matched_key else None
 
                     # The gene's text is written for its best-known drug. Where another drug
                     # of the same gene behaves differently, its own entry says so, and
@@ -452,10 +638,11 @@ class PharmacogenomicsEngine:
     def genes_covering_drug(self, drug_name: str, rxnorm_code: Optional[str] = None) -> Set[str]:
         """Genes whose CPIC catalog holds a rule for this drug, however it was typed."""
         text = (drug_name or "").lower()
+        codes = [rxnorm_code] if rxnorm_code else []
         genes: Set[str] = set()
         for gene_name, gene_def in CPIC_RULES.items():
             for drug_key, drug_info in gene_def["drugs"].items():
-                if drug_key in text or (rxnorm_code and drug_info["rxnorm"] == rxnorm_code):
+                if _drug_matches(drug_key, drug_info, text, [], codes):
                     genes.add(gene_name)
         return genes
 
@@ -478,7 +665,9 @@ class PharmacogenomicsEngine:
         alerts = self.evaluate_pgx_safety(patient_id=patient_id, medications=[mock_med])
         has_critical = any(a.severity == "CRITICAL" for a in alerts)
         genes_checked = sorted(self.genes_covering_drug(drug_name, rxnorm_code))
-        genes_held = {gp.gene for gp in profile}
+        # A gene only counts as held when its result can actually be read.
+        genes_held = {gp.gene for gp in profile if gp.interpretable}
+        unreadable = sorted({gp.gene for gp in profile if not gp.interpretable and gp.gene in genes_checked})
         missing_genes = [g for g in genes_checked if g not in genes_held]
 
         if alerts:
@@ -496,11 +685,13 @@ class PharmacogenomicsEngine:
             "patient_id": patient_id,
             "drug_order": drug_name,
             "safety_status": status,
-            # Only a genuine pass clears the order without a human looking at it.
-            "allow_order": status in ("PASSED", "NO_RULE"),
+            # Only a genuine pass clears the order. "No rule in the catalogue"
+            # is not a clearance: this prototype simply has nothing to say.
+            "allow_order": status == "PASSED",
             "profile_found": bool(profile),
             "genes_checked": genes_checked,
             "genes_missing": missing_genes,
+            "genes_unreadable": unreadable,
             "alert_count": len(alerts),
             "alerts": [
                 {

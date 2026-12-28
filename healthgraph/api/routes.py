@@ -71,13 +71,14 @@ class HealthGraphService:
         self.auditor = QualityAuditor(self.store, self.resolver, self.validator)
         self.provenance_engine = ProvenanceEngine(self.store)
         self.transfer_analyzer = TransferReadinessAnalyzer(self.store, self.resolver._forward_links)
-        self.cds_hooks = CDSHooksEngine(self.repo, self.store)
+        # Built before the engines that use it, so every screen shares one.
+        self.pgx_engine = PharmacogenomicsEngine(self.repo)
+        self.cds_hooks = CDSHooksEngine(self.repo, self.store, pgx_engine=self.pgx_engine)
         self.rosetta = RosettaConverter()
         self.graphrag = GraphRAGCopilot(self.repo, self.store, self.graph_engine)
         self.privacy = PrivacyEngine(self.repo)
         self.actuarial = ActuarialEngine()
         self.subscriptions = SubscriptionEngine(self.repo, self.store, rebuilder_callback=self._rebuild_all_engines)
-        self.pgx_engine = PharmacogenomicsEngine(self.repo)
         self.bulk_data = BulkDataEngine(self.repo, self.store)
         self.sdoh = SDOHEngine(self.repo)
 
@@ -97,7 +98,7 @@ class HealthGraphService:
         self.auditor = QualityAuditor(self.store, self.resolver, self.validator)
         self.provenance_engine = ProvenanceEngine(self.store)
         self.transfer_analyzer = TransferReadinessAnalyzer(self.store, self.resolver._forward_links)
-        self.cds_hooks = CDSHooksEngine(self.repo, self.store)
+        self.cds_hooks = CDSHooksEngine(self.repo, self.store, pgx_engine=self.pgx_engine)
         self.graphrag = GraphRAGCopilot(self.repo, self.store, self.graph_engine)
         self.privacy = PrivacyEngine(self.repo)
         self.subscriptions.repo = self.repo
@@ -423,7 +424,7 @@ class HealthGraphService:
         """GET /api/patient/{id}/cds-alerts - Evaluates real-time CDS rules."""
         pid = request.path_params.get("id")
         from healthgraph.core.cds import evaluate_cds_rules
-        alerts = evaluate_cds_rules(pid, self.repo)
+        alerts = evaluate_cds_rules(pid, self.repo, pgx_engine=self.pgx_engine)
         return JSONResponse({
             "patientId": pid,
             "totalAlerts": len(alerts),
@@ -764,23 +765,55 @@ class HealthGraphService:
         if not isinstance(body, dict) or body.get("resourceType") != "Bundle":
             return JSONResponse({"error": "Payload must be a FHIR Resource or Bundle"}, status_code=400)
 
+        # Check every record before writing any of them. One record without an
+        # id used to be saved before the error, leaving the session broken
+        # until a reset.
+        rejected = []
+        for index, entry in enumerate(body.get("entry", []) or []):
+            resource = (entry or {}).get("resource") if isinstance(entry, dict) else None
+            if not isinstance(resource, dict):
+                rejected.append(f"entry {index + 1}: no resource object")
+                continue
+            if not resource.get("resourceType"):
+                rejected.append(f"entry {index + 1}: no resourceType")
+            if not resource.get("id"):
+                rejected.append(
+                    f"entry {index + 1}"
+                    + (f" ({resource.get('resourceType')})" if resource.get("resourceType") else "")
+                    + ": no id"
+                )
+        if rejected:
+            return JSONResponse({
+                "error": "Nothing was imported, because some records cannot be stored.",
+                "rejected": rejected[:20],
+                "rejectedCount": len(rejected),
+                "hint": "Every FHIR resource needs a resourceType and an id. Fix these and upload again.",
+            }, status_code=400)
+
         mode = request.query_params.get("mode", "merge")
         if mode == "replace":
             self.repo.clear_all()
             self.bundle = body
         else:
-            # Merge into bundle
-            existing_keys = {
-                f"{e['resource']['resourceType']}/{e['resource']['id']}" 
-                for e in self.bundle.get("entry", []) if "resource" in e
+            # Merge into the bundle. A record uploaded again replaces the one
+            # held, so the screens and the stored records cannot disagree.
+            entries = self.bundle.setdefault("entry", [])
+            positions = {
+                f"{e['resource']['resourceType']}/{e['resource']['id']}": i
+                for i, e in enumerate(entries) if "resource" in e
             }
+            replaced = 0
             for e in body.get("entry", []):
                 r = e.get("resource")
-                if r:
-                    key = f"{r.get('resourceType')}/{r.get('id')}"
-                    if key not in existing_keys:
-                        self.bundle.setdefault("entry", []).append({"resource": r})
-                        existing_keys.add(key)
+                if not r:
+                    continue
+                key = f"{r.get('resourceType')}/{r.get('id')}"
+                if key in positions:
+                    entries[positions[key]] = {"resource": r}
+                    replaced += 1
+                else:
+                    positions[key] = len(entries)
+                    entries.append({"resource": r})
 
         loaded_count = self.repo.load_bundle(body)
         self._rebuild_all_engines()
@@ -1537,7 +1570,7 @@ class HealthGraphService:
         self._rebuild_all_engines()
         from healthgraph.core.cds import evaluate_cds_rules
 
-        alerts = evaluate_cds_rules(patient_id, self.repo)
+        alerts = evaluate_cds_rules(patient_id, self.repo, pgx_engine=self.pgx_engine)
         return JSONResponse({
             "patientId": patient_id,
             "patientName": self.patient_display_name(patient_id),

@@ -14,9 +14,14 @@ import uuid
 class CDSHooksEngine:
     """Evaluates HL7 CDS Hooks against patient longitudinal records."""
 
-    def __init__(self, repo, store):
+    def __init__(self, repo, store, pgx_engine=None):
         self.repo = repo
         self.store = store
+        # One genetics engine for the whole site. With an engine of its own,
+        # this one rebuilt the built-in demo profile and disagreed with the
+        # genetics lab about the same patient.
+        from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine
+        self.pgx = pgx_engine or PharmacogenomicsEngine(repository=repo)
 
     def get_services_discovery(self) -> Dict[str, Any]:
         """Returns standard CDS Hooks discovery manifest."""
@@ -79,7 +84,7 @@ class CDSHooksEngine:
         patient_name = self._patient_name(patient, patient_id)
         cards: List[Dict[str, Any]] = []
 
-        for alert in evaluate_cds_rules(patient_id, self.repo):
+        for alert in evaluate_cds_rules(patient_id, self.repo, pgx_engine=self.pgx):
             cards.append({
                 "uuid": str(uuid.uuid4()),
                 "summary": alert["title"],
@@ -128,10 +133,8 @@ class CDSHooksEngine:
     def evaluate_order_select(self, patient_id: str, selections: List[str], draft_orders: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """Handles 'order-select': checks the drug being picked against this patient."""
         from healthgraph.core.cds import evaluate_prior_auth_readiness
-        from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine
-
         cards: List[Dict[str, Any]] = []
-        pgx = PharmacogenomicsEngine(repository=self.repo)
+        pgx = self.pgx
 
         for selection in selections or []:
             drug = str(selection)
@@ -173,49 +176,99 @@ class CDSHooksEngine:
         return {"cards": cards}
 
     def evaluate_order_sign(self, patient_id: str, orders: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Handles 'order-sign': counts the real hard stops before a signature."""
-        from healthgraph.core.cds import evaluate_cds_rules
+        """Handles 'order-sign': the real checks run against the orders being signed."""
+        from healthgraph.core.cds import evaluate_cds_rules, evaluate_draft_order_risks
 
-        hard_stops = [a for a in evaluate_cds_rules(patient_id, self.repo) if a.get("severity") == "CRITICAL"]
         drug_names: List[str] = []
         for order in orders or []:
             resource = order.get("resource", order) if isinstance(order, dict) else {}
             concept = resource.get("medicationCodeableConcept", {}) or {}
             name = concept.get("text") or next((c.get("display", "") for c in concept.get("coding", [])), "")
+            if not name and isinstance(order, str):
+                name = order
             if name:
                 drug_names.append(name)
 
-        if drug_names:
-            from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine
-            pgx = PharmacogenomicsEngine(repository=self.repo)
-            for drug in drug_names:
-                check = pgx.pre_order_cds_check(patient_id=patient_id, drug_name=drug)
-                if check["safety_status"] == "CONTRAINDICATED":
-                    hard_stops.append({
-                        "title": f"{drug} is contraindicated by this patient's genetics",
-                        "summary": check["alerts"][0]["clinical_risk"],
-                    })
+        hard_stops: List[Dict[str, Any]] = []
+        warnings: List[Dict[str, Any]] = []
+
+        # 1. What the patient's existing record already flags.
+        for alert in evaluate_cds_rules(patient_id, self.repo, pgx_engine=self.pgx):
+            (hard_stops if alert.get("severity") == "CRITICAL" else warnings).append(alert)
+
+        # 2. The drugs being signed, checked in their own right.
+        for risk in evaluate_draft_order_risks(patient_id, self.repo, drug_names):
+            (hard_stops if risk["severity"] == "CRITICAL" else warnings).append(risk)
+
+        genetics_checked = False
+        for drug in drug_names:
+            check = self.pgx.pre_order_cds_check(patient_id=patient_id, drug_name=drug)
+            status = check["safety_status"]
+            if status != "NO_RULE":
+                genetics_checked = True
+            if status == "CONTRAINDICATED":
+                hard_stops.append({
+                    "title": f"{drug} is contraindicated by this patient's genetics",
+                    "summary": check["alerts"][0]["clinical_risk"],
+                })
+            elif status == "WARNING":
+                warnings.append({
+                    "title": f"{drug} needs care given this patient's genetics",
+                    "summary": check["alerts"][0]["recommendation"],
+                })
+            elif status == "NOT_ASSESSED":
+                # Never silent: an untested gene is not a clearance.
+                warnings.append({
+                    "title": f"{drug}: no genetic result for {', '.join(check['genes_missing'] or check.get('genes_unreadable') or [])}",
+                    "summary": "This is not a safety clearance. Order the test or decide on other grounds.",
+                })
+
+        # Say only what was actually run, in plain words.
+        ran = ["kidney dosing for the drugs being signed"] if drug_names else []
+        ran.append("genetics for these orders" if genetics_checked else "genetics (no rule in this prototype covers these drugs)")
+        ran.append("the alert rules on this patient's existing record")
+        ran_text = ", ".join(ran)
+        limits = (
+            "Drug-drug interactions, dose ceilings, allergies and pregnancy are not implemented here, "
+            "so this is not a full safety check."
+        )
 
         if hard_stops:
             listed = "; ".join(stop["title"] for stop in hard_stops[:4])
+            detail = f"Resolve before signing: {listed}."
+            if warnings:
+                detail += f" {len(warnings)} further warning(s): " + "; ".join(w["title"] for w in warnings[:3]) + "."
             return {"cards": [{
                 "uuid": str(uuid.uuid4()),
                 "summary": f"Pre-signature check: {len(hard_stops)} hard stop(s)",
                 "indicator": "critical",
                 "source": {"label": "HealthGraph rule engine", "url": "https://healthgraph.dev"},
-                "detail": f"Resolve before signing: {listed}.",
+                "detail": f"{detail} Checked {ran_text}. {limits}",
+                "hardStops": len(hard_stops),
+                "warnings": len(warnings),
                 "suggestions": [],
             }]}
 
-        checked = "the rules in this prototype" if not drug_names else f"{len(drug_names)} order(s) against the rules in this prototype"
+        if warnings:
+            listed = "; ".join(w["title"] for w in warnings[:4])
+            return {"cards": [{
+                "uuid": str(uuid.uuid4()),
+                "summary": f"Pre-signature check: no hard stop, {len(warnings)} warning(s)",
+                "indicator": "warning",
+                "source": {"label": "HealthGraph rule engine", "url": "https://healthgraph.dev"},
+                "detail": f"Worth a look before signing: {listed}. Checked {ran_text}. {limits}",
+                "hardStops": 0,
+                "warnings": len(warnings),
+                "suggestions": [],
+            }]}
+
         return {"cards": [{
             "uuid": str(uuid.uuid4()),
             "summary": "Pre-signature check: no hard stop found",
             "indicator": "info",
             "source": {"label": "HealthGraph rule engine", "url": "https://healthgraph.dev"},
-            "detail": (
-                f"Checked {checked}: kidney dosing, genetics and reference integrity. "
-                "Drug-drug interactions and dose ceilings are not implemented here, so this is not a full safety check."
-            ),
+            "detail": f"Checked {ran_text}. {limits}",
+            "hardStops": 0,
+            "warnings": 0,
             "suggestions": [],
         }]}

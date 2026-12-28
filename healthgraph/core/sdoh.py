@@ -216,26 +216,28 @@ class SDOHEngine:
             "patient_name": f"Patient {patient_id}",
             "overall_vulnerability_score": None,
             "vulnerability_tier": "Not screened",
+            # "Not asked" is not "no problem". These used to come back as a
+            # negative screen dated today, which invented an answer nobody gave.
             "domains": [
                 {
                     "domain": "Food Insecurity",
-                    "status": "NEGATIVE_SCREEN",
+                    "status": "NOT_SCREENED",
                     "loinc_code": "88121-9",
                     "assessment": "Hunger Vital Sign",
                     "icd10_zcode": None,
-                    "findings": "No food supply or cost limitations reported.",
-                    "severity": "LOW",
-                    "screening_date": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                    "findings": "This patient has not been screened for food insecurity, so nothing is known either way.",
+                    "severity": None,
+                    "screening_date": None
                 },
                 {
                     "domain": "Transportation Insecurity",
-                    "status": "NEGATIVE_SCREEN",
+                    "status": "NOT_SCREENED",
                     "loinc_code": "93030-5",
                     "assessment": "Transportation Security",
                     "icd10_zcode": None,
-                    "findings": "Reliable personal or family transportation.",
-                    "severity": "LOW",
-                    "screening_date": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                    "findings": "This patient has not been screened for transport problems, so nothing is known either way.",
+                    "severity": None,
+                    "screening_date": None
                 }
             ],
             "active_zcodes": [],

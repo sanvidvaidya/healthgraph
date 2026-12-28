@@ -7,6 +7,7 @@ Tests for HealthGraph Enterprise Innovation Engines:
 5. Actuarial Engine (MSSP & MA Shared Savings & Risk Corridor Simulation)
 """
 
+import json
 import unittest
 from healthgraph.core.db import FHIRRepository
 from healthgraph.core.resolver import ReferenceResolver
@@ -188,7 +189,28 @@ class TestEnterpriseInnovations(unittest.TestCase):
         bundle, metrics = engine.deidentify_patient_record("PAT-VANCE-01", shift_days=-30)
         self.assertEqual(bundle["resourceType"], "Bundle")
         self.assertTrue(metrics["pseudonymId"].startswith("ANON-"))
-        self.assertEqual(metrics["kAnonymity"], 12)
+        # No invented privacy figures: the engine states what it did, and makes
+        # no re-identification claim it cannot back.
+        self.assertIsNone(metrics["reidentificationRisk"])
+        self.assertIn("namesRemoved", metrics)
+        # A name written into a free-text field must go too, not just the
+        # Patient.name field the old code handled.
+        noted = dict(self.sample_bundle)
+        extra = {"resourceType": "Observation", "id": "OBS-NOTE-1", "status": "final",
+                 "subject": {"reference": "Patient/PAT-VANCE-01"},
+                 "code": {"text": "Clinical note"},
+                 "valueString": "Eleanor reports feeling better since the last visit."}
+        self.repo.insert_resource(extra, overwrite=True)
+        try:
+            with_note, note_metrics = engine.deidentify_patient_record("PAT-VANCE-01", shift_days=-30)
+            self.assertGreater(note_metrics["namesRemoved"], 0)
+            self.assertNotIn("eleanor", json.dumps(with_note).lower())
+        finally:
+            self.repo.delete_resource("Observation", "OBS-NOTE-1")
+        statuses = {item["status"] for item in metrics["hipaaSafeHarborChecklist"]}
+        self.assertIn("NOT_CHECKED", statuses, "unhandled identifiers must say so")
+        # The patient's own name must not survive anywhere in the output.
+        self.assertNotIn("eleanor", json.dumps(bundle).lower())
         # Verify patient name was wiped
         pt = [e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "Patient"][0]
         self.assertEqual(pt["name"][0]["family"], "DE-IDENTIFIED")
