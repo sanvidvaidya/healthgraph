@@ -140,6 +140,8 @@ def test_quality_and_provenance_screens_read_fields_the_engine_sends():
         assert invented not in page
 
     stages = client.get("/api/interop/pipeline").json()["stages"]
+    links = next(s["metrics"] for s in stages if s["stageNumber"] == 5)
+    assert links["totalReferences"] == audit["dimensions"]["referentialIntegrity"]["totalReferences"]
     record = next(s["provenanceRecord"] for s in stages if "provenanceRecord" in s)
     fields = set(re.findall(r"\{prov\.(\w+) \|\|", source("ResourceInspector.jsx")))
     assert fields and fields <= set(record), fields - set(record)

@@ -680,7 +680,7 @@ class HealthGraphService:
                 "title": "Reference Resolution & Link Indexing",
                 "description": "Matches relative pointers ('Patient/pat-1') to target entities, detects dangling foreign keys.",
                 "metrics": {
-                    "totalReferences": len(self.resolver._forward_links),
+                    "totalReferences": sum(len(links) for links in self.resolver._forward_links.values()),
                     "danglingCount": len(self.resolver.get_dangling_references()),
                     "orphanCount": len(self.resolver.get_orphan_resources())
                 }
