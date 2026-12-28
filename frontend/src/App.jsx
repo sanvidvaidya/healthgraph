@@ -23,6 +23,7 @@ import BenchmarkLab from './components/BenchmarkLab';
 import EngineStatus from './components/EngineStatus';
 import { api } from './api';
 import EditedRecordBanner from './components/EditedRecordBanner';
+import ErrorBoundary from './components/ErrorBoundary';
 
 const VALID_TABS = new Set([
   'narrative', 'smart', 'subscriptions', 'pgx', 'benchmark', 'ehr-sim', 'rosetta', 'copilot', 'privacy',
@@ -126,6 +127,8 @@ export default function App() {
 
       {/* Main View Transition Container (Motion) */}
       <main style={{ flex: 1 }}>
+        {/* One screen failing must never blank the whole site. */}
+        <ErrorBoundary resetKey={currentTab}>
         <AnimatePresence mode="wait">
           {currentTab === 'narrative' && (
             <motion.div
@@ -364,6 +367,7 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+        </ErrorBoundary>
       </main>
 
       {/* Global Technical Resource Inspection Surface Drawer (Motion) */}

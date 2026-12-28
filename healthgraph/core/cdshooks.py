@@ -194,7 +194,12 @@ class CDSHooksEngine:
 
         # 1. What the patient's existing record already flags.
         for alert in evaluate_cds_rules(patient_id, self.repo, pgx_engine=self.pgx):
-            (hard_stops if alert.get("severity") == "CRITICAL" else warnings).append(alert)
+            severity = alert.get("severity")
+            if severity == "CRITICAL":
+                hard_stops.append(alert)
+            elif severity == "WARNING":
+                warnings.append(alert)
+            # Anything milder is background information, not a signing concern.
 
         # 2. The drugs being signed, checked in their own right.
         for risk in evaluate_draft_order_risks(patient_id, self.repo, drug_names):
@@ -224,7 +229,7 @@ class CDSHooksEngine:
                 })
 
         # Say only what was actually run, in plain words.
-        ran = ["kidney dosing for the drugs being signed"] if drug_names else []
+        ran = ["kidney dosing for the drugs being signed (metformin is the only drug this rule covers)"] if drug_names else []
         ran.append("genetics for these orders" if genetics_checked else "genetics (no rule in this prototype covers these drugs)")
         ran.append("the alert rules on this patient's existing record")
         ran_text = ", ".join(ran)

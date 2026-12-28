@@ -495,7 +495,9 @@ class HealthGraphService:
         body, _ = await self._read_capped_json(request)
         context = body.get("context", {}) if isinstance(body, dict) else {}
         patient_id = context.get("patientId") or "PAT-VANCE-01"
-        draft_orders = context.get("draftOrders", {}).get("entry", [])
+        # The CDS Hooks shape and the plain list the ordering screen sends. The
+        # screen's orders used to be ignored entirely, so nothing was checked.
+        draft_orders = (context.get("draftOrders") or {}).get("entry") or context.get("orders") or []
         return JSONResponse(self.cds_hooks.evaluate_order_sign(patient_id, draft_orders))
 
     # -------------------------------------------------------------------------
@@ -1083,10 +1085,43 @@ class HealthGraphService:
 
     async def api_get_pgx_guidelines(self, request: Request) -> JSONResponse:
         """GET /api/pgx/guidelines - Return CPIC Gene-Drug Guideline Rules catalog."""
+        # A flat list as well as the nested catalogue. The rules screen used to
+        # call .map on the nested object and blank the whole site.
+        catalogue = []
+        for gene, definition in CPIC_RULES.items():
+            actions = definition.get("phenotype_actions", {})
+            for drug, drug_info in definition.get("drugs", {}).items():
+                overrides = drug_info.get("phenotype_overrides", {}) or {}
+                for phenotype, action in actions.items():
+                    # Same rule the engine follows: None means this phenotype is
+                    # no concern for this drug, so it gets no row at all.
+                    if phenotype in overrides:
+                        if overrides[phenotype] is None:
+                            continue
+                        effective = {**(action or {}), **overrides[phenotype]}
+                    else:
+                        effective = dict(action or {})
+                    catalogue.append({
+                        "ruleId": f"{gene}:{drug}:{phenotype}".replace(" ", "-"),
+                        "gene": gene,
+                        "drug": drug,
+                        "drugClass": drug_info.get("class"),
+                        "phenotype": phenotype,
+                        "cpicLevel": effective.get("cpic_level", "Not stated"),
+                        "severity": effective.get("severity"),
+                        "clinicalRisk": effective.get("clinical_risk", ""),
+                        "recommendation": effective.get("recommendation", ""),
+                        "alternatives": effective.get("alternatives", []),
+                        "fdaBlackBox": bool(effective.get("fda_black_box")),
+                        "citations": effective.get("citations", []),
+                    })
+        catalogue.sort(key=lambda r: (r["gene"], r["drug"], r["phenotype"]))
         return JSONResponse({
             "status": "success",
             "standard": "CPIC (Clinical Pharmacogenetics Implementation Consortium)",
             "rules": CPIC_RULES,
+            "catalogue": catalogue,
+            "ruleCount": len(catalogue),
             "supported_genes": list(CPIC_RULES.keys())
         })
 

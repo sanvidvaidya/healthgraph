@@ -20,7 +20,7 @@ I built HealthGraph as a connected medical record system and automated safety ch
 2. **A connected graph of patient history:** Instead of keeping records in separate PDFs or flat files, HealthGraph organizes data into a connected graph. It links Patients to Encounters, Lab Observations, Diagnoses, and Active Medications.
 3. **Safety rules with zero guessing:** The safety engine runs in pure Python. When a clinician views a patient profile or enters a medication, HealthGraph checks kidney function thresholds and genetic drug-gene risks against CPIC and KDIGO guidance. It does not use generative AI or machine learning models that can make up answers. When a drug is unsafe, it displays the exact lab result, medication name, and clinical guideline that triggered the alert. Where no rule covers the order, or the genetic result is missing, it says so rather than reporting the order as safe. Drug-drug interaction checking and dose ceilings are **not** implemented in this prototype.
 4. **A prototype, not a medical device:** It runs on a small synthetic patient bundle that ships with the repository, and nothing in it is cleared for clinical use.
-5. **Two interfaces:** A web application built with React and interactive visual graphs, alongside a Python Streamlit workbench designed for clinical reviews.
+5. **One interface:** A web application built with React and interactive visual graphs. The clinical rules are plain Python and run inside the browser.
 
 ---
 
@@ -89,7 +89,7 @@ Here are the main capabilities in this release:
 - **Real-Time FHIR Subscriptions:** Webhook notifications that alert hospital systems when critical lab results (such as elevated cardiac troponin) are entered.
 - **A reproducible benchmark:** A seeded cohort generator and a runner that measures every rule across a whole population, reports the rules that never fire, and states what the measurement cannot show.
 - **An editable record:** Any visitor can change a fact in a patient's record and watch every screen recompute from it, then restore the original.
-- **Dual Working Surfaces:** A React web application with visual relationship graphs and a dedicated Python Streamlit application for clinical review.
+- **One working surface:** A React web application with visual relationship graphs, backed by the same Python rule engine the tests run against.
 
 ---
 

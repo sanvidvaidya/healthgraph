@@ -404,19 +404,19 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>SOURCE SYSTEM</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.sourceSystem || 'Metropolitan Health Epic EHR'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.sourceSystem || 'Not recorded'}</div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>INGESTION TIMESTAMP</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recordedDate || '2026-09-08T08:00:00Z'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recordedDate || 'Not recorded'}</div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>RECORDING CLINICIAN</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recorderDisplay || 'Dr. Sarah Chen, MD'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recorderDisplay || 'Not recorded'}</div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>ORGANIZATION</div>
-                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.custodianDisplay || 'St. Jude Health System'}</div>
+                          <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.custodianDisplay || 'Not recorded'}</div>
                         </div>
                       </div>
                     </div>

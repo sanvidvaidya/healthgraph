@@ -60,7 +60,9 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
         api.getPgxGuidelines()
       ]);
       setPatientProfile(profile);
-      setGuidelines(rules || []);
+      // The engine returns the catalogue as a flat list; anything else is
+      // treated as empty rather than crashing the page.
+      setGuidelines(Array.isArray(rules?.catalogue) ? rules.catalogue : []);
       // Auto run pre-order check for initial drug
       runPreOrderCheck(id, selectedDrug);
     } catch (err) {

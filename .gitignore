@@ -71,3 +71,5 @@ desktop.ini
 frontend/public/pyodide/
 frontend/dist/pyodide/
 dist/pyodide/
+
+/dist/

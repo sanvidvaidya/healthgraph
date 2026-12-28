@@ -30,6 +30,10 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
   const [dossier, setDossier] = useState(null);
   const [cdsData, setCdsData] = useState(null);
   const [priorAuthData, setPriorAuthData] = useState(null);
+  // The engine runs a documentation check, not an insurer's decision. It
+  // answers READY_TO_SUBMIT or NEEDS_DOCUMENTATION; the screen used to compare
+  // with 'APPROVED', which never arrives, so a complete record read "REJECTED".
+  const isDocumentationComplete = priorAuthData?.status === 'READY_TO_SUBMIT';
   const [hccData, setHccData] = useState(null);
   const [medRecData, setMedRecData] = useState(null);
   const [trialsData, setTrialsData] = useState(null);
@@ -237,7 +241,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             <span style={{ color: 'var(--border-strong)' }}>•</span>
             <span>Total Records: <strong>{dossier.totalResources}</strong></span>
             <span style={{ color: 'var(--border-strong)' }}>•</span>
-            <span>Custodian: <strong>{patient.managingOrganization?.display || 'St. Jude Health System'}</strong></span>
+            <span>Custodian: <strong>{patient.managingOrganization?.display || 'Not recorded'}</strong></span>
           </div>
         </div>
 
@@ -274,14 +278,14 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           {/* Da Vinci Prior-Auth Decision Ribbon */}
           {priorAuthData && (
             <div style={{
-              background: priorAuthData.status === 'APPROVED' ? 'rgba(45, 212, 191, 0.12)' : 'rgba(225, 29, 72, 0.12)',
-              border: `1px solid ${priorAuthData.status === 'APPROVED' ? 'rgba(45, 212, 191, 0.35)' : 'rgba(225, 29, 72, 0.35)'}`,
+              background: isDocumentationComplete ? 'rgba(45, 212, 191, 0.12)' : 'rgba(225, 29, 72, 0.12)',
+              border: `1px solid ${isDocumentationComplete ? 'rgba(45, 212, 191, 0.35)' : 'rgba(225, 29, 72, 0.35)'}`,
               borderRadius: '6px',
               padding: '10px 16px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  {priorAuthData.status === 'APPROVED' ? (
+                  {isDocumentationComplete ? (
                     <ShieldCheck size={15} color="var(--emerald)" />
                   ) : (
                     <AlertCircle size={15} color="var(--rose)" />
@@ -290,9 +294,9 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                     fontFamily: 'var(--font-mono)', 
                     fontSize: '11px', 
                     fontWeight: 700, 
-                    color: priorAuthData.status === 'APPROVED' ? 'var(--emerald)' : 'var(--rose)' 
+                    color: isDocumentationComplete ? 'var(--emerald)' : 'var(--rose)' 
                   }}>
-                    {priorAuthData.status === 'APPROVED' ? 'PRIOR-AUTH CLEAN' : 'PRIOR-AUTH REJECTED'}
+                    {isDocumentationComplete ? 'DOCUMENTATION COMPLETE' : 'DOCUMENTATION INCOMPLETE'}
                   </span>
                 </div>
                 <span className="badge badge-neutral" style={{ fontSize: '9px' }}>
@@ -303,7 +307,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                 {priorAuthData.procedure}
               </div>
               <div style={{ fontSize: '10.5px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
-                Denial Risk Avoided: <strong>{priorAuthData.denialRiskAvoided}</strong>
+                {priorAuthData.summary}
               </div>
             </div>
           )}
@@ -370,7 +374,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
 
               return (
                 <div 
-                  key={alert.ruleId}
+                  key={alert.id}
                   style={{
                     background: bgTint,
                     border: `1px solid ${borderColor}`,
@@ -397,26 +401,29 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                       </span>
                     </div>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: 'var(--ink-muted)' }}>
-                      Rule: {alert.ruleId}
+                      Rule: {alert.id}
                     </span>
                   </div>
 
                   <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', lineHeight: 1.4, marginBottom: '8px' }}>
-                    {alert.detail}
+                    {alert.summary}
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '11.5px' }}>
                     <div style={{ color: 'var(--ink-primary)', fontWeight: 500 }}>
-                      <strong>Action:</strong> {alert.action}
+                      <strong>Action:</strong> {alert.recommendation}
                     </div>
-                    {alert.resources && alert.resources.length > 0 && (
+                    {alert.target_resources && alert.target_resources.length > 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ color: 'var(--ink-muted)', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>Sources:</span>
-                        {alert.resources.map(resId => {
-                          const [type, id] = resId.includes('/') ? resId.split('/') : ['Observation', resId];
+                        {alert.target_resources.map(target => {
+                          // The engine sends {resourceType, id, display} objects.
+                          const type = target.resourceType;
+                          const id = target.id;
+                          const label = target.display || `${type}/${id}`;
                           return (
                             <button
-                              key={resId}
+                              key={`${type}/${id}`}
                               onClick={() => onSelectResource(type, id)}
                               style={{
                                 background: 'var(--surface-white)',
@@ -429,7 +436,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                                 cursor: 'pointer'
                               }}
                             >
-                              {resId}
+                              {label}
                             </button>
                           );
                         })}
@@ -502,8 +509,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               fontFamily: 'var(--font-mono)',
               padding: '1px 6px',
               borderRadius: '9999px',
-              background: priorAuthData.status === 'APPROVED' ? 'rgba(45, 212, 191, 0.15)' : 'rgba(225, 29, 72, 0.15)',
-              color: priorAuthData.status === 'APPROVED' ? 'var(--emerald)' : 'var(--rose)'
+              background: isDocumentationComplete ? 'rgba(45, 212, 191, 0.15)' : 'rgba(225, 29, 72, 0.15)',
+              color: isDocumentationComplete ? 'var(--emerald)' : 'var(--rose)'
             }}>
               {priorAuthData.status}
             </span>
@@ -938,7 +945,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           <div style={{
             background: 'var(--surface-white)',
             border: '1px solid var(--border-medium)',
-            borderLeft: `5px solid ${priorAuthData.status === 'APPROVED' ? 'var(--emerald)' : 'var(--rose)'}`,
+            borderLeft: `5px solid ${isDocumentationComplete ? 'var(--emerald)' : 'var(--rose)'}`,
             borderRadius: '8px',
             padding: '24px',
             boxShadow: 'var(--shadow-card)'
@@ -965,10 +972,10 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                   fontSize: '13px',
                   fontWeight: 700,
                   fontFamily: 'var(--font-mono)',
-                  background: priorAuthData.status === 'APPROVED' ? 'rgba(45, 212, 191, 0.15)' : 'rgba(225, 29, 72, 0.15)',
-                  color: priorAuthData.status === 'APPROVED' ? 'var(--emerald)' : 'var(--rose)'
+                  background: isDocumentationComplete ? 'rgba(45, 212, 191, 0.15)' : 'rgba(225, 29, 72, 0.15)',
+                  color: isDocumentationComplete ? 'var(--emerald)' : 'var(--rose)'
                 }}>
-                  {priorAuthData.status === 'APPROVED' ? 'CLEAN PASS' : 'REQUISITE EVIDENCE DEFICIT'}
+                  {isDocumentationComplete ? 'READY TO SUBMIT' : 'MORE DOCUMENTATION NEEDED'}
                 </span>
               </div>
             </div>
@@ -989,15 +996,15 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>PAYER / HEALTH PLAN</div>
+                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>DOCUMENTATION CRITERIA MET</div>
                 <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--ink-primary)', marginTop: '2px' }}>
-                  {priorAuthData.payer}
+                  {(priorAuthData.criteria || []).filter(c => c.status === 'MET').length} of {(priorAuthData.criteria || []).length}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>COST IMPACT</div>
+                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>WHAT THIS IS</div>
                 <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px', lineHeight: 1.4 }}>
-                  {priorAuthData.costImpact ?? priorAuthData.costImpactNote}
+                  A check of what this record documents. No payer or insurance decision is modelled here.
                 </div>
               </div>
             </div>
@@ -1014,7 +1021,17 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               Clinical Criteria Satisfaction &amp; Evidence Audit
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {priorAuthData.criteria?.map((item) => (
+              {priorAuthData.criteria?.map((criterion) => {
+                // The engine sends status/name/detail, and evidence as an
+                // object. Rendering that object crashed the whole page.
+                const item = {
+                  id: criterion.id,
+                  satisfied: criterion.status === 'MET',
+                  rule: criterion.name,
+                  evidence: criterion.detail
+                    || (criterion.evidence ? `${criterion.evidence.resourceType}/${criterion.evidence.id}` : 'Not recorded'),
+                };
+                return (
                 <div
                   key={item.rule}
                   style={{
@@ -1057,7 +1074,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                     {item.satisfied ? 'SATISFIED' : 'DEFICIT'}
                   </span>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1338,7 +1356,9 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                         {m.pdcPercentage === null || m.pdcPercentage === undefined ? 'PDC n/a' : `${m.pdcPercentage}% PDC`}
                       </div>
                       <div style={{ fontSize: '10px', color: 'var(--ink-muted)' }}>
-                        {m.adherent ? 'Adherence Met' : 'Gap Detected'}
+                        {m.pdcPercentage === null || m.pdcPercentage === undefined
+                          ? 'No refill data'
+                          : (m.adherent ? 'Adherence Met' : 'Gap Detected')}
                       </div>
                     </div>
 

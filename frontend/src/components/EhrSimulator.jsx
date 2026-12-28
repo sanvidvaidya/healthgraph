@@ -37,6 +37,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
   const [orderCards, setOrderCards] = useState([]);
   const [selectedOrders, setSelectedOrders] = useState(['Empagliflozin 10mg PO Daily']);
   const [signedState, setSignedState] = useState(false);
+  // The engine's answer to the last signing attempt. The screen used to throw
+  // it away and turn green even when a card said the order must not be signed.
+  const [signResult, setSignResult] = useState(null);
   const [loadingHook, setLoadingHook] = useState(false);
   const [activeCardView, setActiveCardView] = useState('formatted'); // 'formatted' | 'raw'
 
@@ -83,6 +86,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
 
   const handleToggleOrder = (orderName) => {
     setSignedState(false);
+    setSignResult(null);
     setSelectedOrders(prev => 
       prev.includes(orderName) 
         ? prev.filter(o => o !== orderName) 
@@ -94,9 +98,16 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
     setLoadingHook(true);
     try {
       const res = await api.callCdsHook('order-sign', patientId, { orders: selectedOrders });
-      setSignedState(true);
+      const cards = res.cards || [];
+      setOrderCards(cards);
+      const blocked = cards.some(card => card.indicator === 'critical' || (card.hardStops || 0) > 0);
+      setSignResult({ blocked, cards });
+      // Only a clean check signs the order.
+      setSignedState(!blocked);
     } catch (err) {
       console.error('Sign error:', err);
+      setSignResult({ blocked: true, cards: [], error: 'The signing check could not be run, so nothing was signed.' });
+      setSignedState(false);
     } finally {
       setLoadingHook(false);
     }
@@ -433,8 +444,10 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 alignItems: 'center',
                 justifyContent: 'space-between'
               }}>
-                <div style={{ fontSize: '12px', color: '#94A3B8' }}>
-                  {selectedOrders.length} order{selectedOrders.length !== 1 ? 's' : ''} queued for signature
+                <div style={{ fontSize: '12px', color: signResult?.blocked ? '#FCA5A5' : '#94A3B8' }}>
+                  {signResult?.blocked
+                    ? (signResult.error || 'Not signed: the check found a hard stop. See the cards on the right.')
+                    : `${selectedOrders.length} order${selectedOrders.length !== 1 ? 's' : ''} queued for signature`}
                 </div>
                 <button
                   onClick={handleSignOrders}
@@ -445,7 +458,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                     gap: '8px',
                     padding: '8px 18px',
                     borderRadius: '6px',
-                    background: signedState 
+                    background: signResult?.blocked
+                      ? '#B91C1C'
+                      : signedState
                       ? '#10B981' 
                       : (isEpic ? 'linear-gradient(135deg, #A855F7, #7E22CE)' : 'linear-gradient(135deg, #0284C7, #0369A1)'),
                     color: '#FFF',
@@ -459,7 +474,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                   }}
                 >
                   <CheckCircle2 size={14} />
-                  {signedState ? 'Orders Signed & Transmitted' : 'Review & Sign (order-sign)'}
+                  {signResult?.blocked
+                    ? 'Blocked: not signed'
+                    : signedState ? 'Orders Signed & Transmitted' : 'Review & Sign (order-sign)'}
                 </button>
               </div>
             </div>

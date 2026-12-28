@@ -352,7 +352,7 @@ export default function QualityLedger({ onSelectResource }) {
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--emerald)' }}>
-            {metrics.structuralValidity?.validCount || 65} / {metrics.structuralValidity?.totalAudited || 65}
+            {metrics.structuralValidity?.validResources ?? '--'} / {metrics.structuralValidity?.totalResources ?? '--'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--emerald)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             Zero FHIR R4 schema faults
@@ -370,7 +370,7 @@ export default function QualityLedger({ onSelectResource }) {
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-            {metrics.temporalConsistency?.percentage || 98.5}%
+            {metrics.temporalConsistency?.percentage ?? '--'}%
           </div>
           <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             Observations within encounter bounds
@@ -384,11 +384,11 @@ export default function QualityLedger({ onSelectResource }) {
               Terminology Standards
             </span>
             <span className="badge badge-ok" style={{ fontSize: '9px' }}>
-              HIGH ({metrics.terminologyQuality?.percentage || 98.8}%)
+              {metrics.terminologyQuality?.percentage ?? '--'}%
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--spruce)' }}>
-            {metrics.terminologyQuality?.standardCodedElements || 82} / {metrics.terminologyQuality?.totalCodedElements || 83}
+            {metrics.terminologyQuality?.standardCodedElements ?? '--'} / {metrics.terminologyQuality?.totalCodedElements ?? '--'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             Canonical LOINC / SNOMED CT / RxNorm
@@ -588,7 +588,7 @@ export default function QualityLedger({ onSelectResource }) {
               <div>
                 <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)', fontWeight: 600 }}>OVERALL CONFORMANCE CLASSIFICATION</div>
                 <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink-primary)' }}>Grade A (98.4% Conformance)</div>
-                <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '2px' }}>65 Verified FHIR R4 Resources • Zero Ghost Records</div>
+                <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '2px' }}>{`${metrics.structuralValidity?.validResources ?? '--'} of ${metrics.structuralValidity?.totalResources ?? '--'} resources pass the structural check`}</div>
               </div>
               <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
                 <div>SPECIFICATION: HL7 FHIR R4</div>

@@ -32,24 +32,28 @@ const CHAPTERS = [
   { id: 'timeline', num: '05', title: 'Can we see the full story?', tag: '05 Timeline' }
 ];
 
+// These are the real records from the sample bundle, copied so the home page
+// can show them before anything loads. They used to differ from the record
+// itself, so the home page and the patient page disagreed.
 const FHIR_SAMPLES = {
   patient: {
     resourceType: "Patient",
     id: "PAT-VANCE-01",
     identifier: [{ system: "urn:oid:1.2.840.114350", value: "9482104" }],
     active: true,
-    name: [{ use: "official", family: "Vance", given: ["Eleanor"] }],
+    name: [{ use: "official", prefix: ["Ms."], family: "Vance", given: ["Eleanor", "Rose"] }],
     gender: "female",
-    birthDate: "1968-04-12",
-    managingOrganization: { reference: "Organization/ORG-METRO-01", display: "Metropolitan Health" }
+    birthDate: "1958-04-12",
+    managingOrganization: { reference: "Organization/ORG-METRO", display: "Metropolitan Academic Health System" }
   },
   observation: {
     resourceType: "Observation",
-    id: "OBS-GLUC-01",
+    id: "OBS-VANCE-GLUC-EMER",
     status: "final",
-    code: { coding: [{ system: "http://loinc.org", code: "1558-6", display: "Fasting glucose [Mass/volume] in Serum or Plasma" }] },
+    code: { coding: [{ system: "http://loinc.org", code: "2345-7", display: "Glucose [Mass/volume] in Serum or Plasma" }] },
     subject: { reference: "Patient/PAT-VANCE-01" },
-    valueQuantity: { value: 142, unit: "mg/dL", system: "http://unitsofmeasure.org", code: "mg/dL" }
+    effectiveDateTime: "2024-02-11T20:30:00Z",
+    valueQuantity: { value: 342, unit: "mg/dL", system: "http://unitsofmeasure.org", code: "mg/dL" }
   },
   encounter: {
     resourceType: "Encounter",
@@ -1313,7 +1317,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                           STANDARD TERMINOLOGY BINDINGS
                         </div>
                         <div style={{ color: '#CBD5E1', marginBottom: '4px' }}>
-                          • LOINC: 1558-6 (Fasting Glucose), 4548-4 (HbA1c)
+                          • LOINC: 2345-7 (Glucose), 4548-4 (HbA1c)
                         </div>
                         <div style={{ color: '#CBD5E1', marginBottom: '4px' }}>
                           • SNOMED CT: 44054006 (Type 2 Diabetes), 38341003 (HTN)
@@ -1532,11 +1536,11 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                 OBSERVATION RESOURCE
               </span>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: '#64748B' }}>
-                LOINC 1558-6
+                LOINC 2345-7
               </span>
             </div>
             <div style={{ fontWeight: 600, fontSize: '14px', color: '#FFFFFF', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Fasting Glucose: 142 mg/dL &nbsp;<span style={{ color: '#F59E0B' }}>• HbA1c 8.2%</span>
+              Glucose: 342 mg/dL &nbsp;<span style={{ color: '#F59E0B' }}>• HbA1c 7.0%</span>
             </div>
             <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Diagnostic lab values with verified clinical intervals
@@ -1678,7 +1682,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
               overflow: 'hidden', 
               textOverflow: 'ellipsis'
             }}>
-              {(studioMode === 'sandbox' && sandboxAnomaly) ? 'Practitioner/PRAC-UNKNOWN-99' : 'Dr. Marcus Chen, MD (Endocrinology)'}
+              {(studioMode === 'sandbox' && sandboxAnomaly) ? 'Practitioner/PRAC-UNKNOWN-99' : 'Dr. Robert K. Chen'}
             </div>
             <div style={{ 
               fontSize: '11px', 
