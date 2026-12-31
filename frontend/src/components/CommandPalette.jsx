@@ -165,7 +165,7 @@ export default function CommandPalette({
       category: 'Clinical Workspaces',
       id: 'tool-privacy',
       title: 'HIPAA Safe Harbor & Synthetic Twin Studio',
-      subtitle: '18-identifier statutory redaction, date-shifting, and differential privacy noise synthesis',
+      subtitle: '18-identifier statutory redaction, date-shifting, and copies with random noise on lab values',
       icon: Lock,
       action: () => {
         setCurrentTab('privacy');

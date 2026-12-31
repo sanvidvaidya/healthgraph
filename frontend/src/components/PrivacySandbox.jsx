@@ -100,7 +100,7 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <h1 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--ink-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-                HIPAA Safe Harbor & Differential Privacy "Patient Twin" Studio
+                Safe Harbor redaction and patient twins
               </h1>
               <span style={{
                 fontSize: '11px',
@@ -190,7 +190,7 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
           }}
         >
           <Sparkles size={16} />
-          <span>2. Differential Privacy "Synthetic Twin" Synthesizer</span>
+          <span>2. Patient twin with random noise</span>
         </button>
       </div>
 
@@ -319,7 +319,7 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
         </div>
       )}
 
-      {/* Tab 2: Differential Privacy Synthetic Twin Mode */}
+      {/* Tab 2: a copy of the patient with random noise */}
       {activeTab === 'synthetic_twin' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(360px, 1.4fr)', gap: '20px' }}>
           {/* Controls & Noise Calibration */}
@@ -332,14 +332,14 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
               boxShadow: '0 4px 16px rgba(15,23,42,0.04)'
             }}>
               <h3 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 12px 0', color: 'var(--ink-primary)' }}>
-                Differential Privacy Budget (ε)
+                How much noise to add (ε)
               </h3>
               <p style={{ fontSize: '12px', color: 'var(--ink-secondary)', margin: '0 0 16px 0' }}>
-                Calibrates Laplace noise scale. Lower epsilon yields tighter mathematical privacy; higher epsilon yields higher statistical fidelity.
+                Adds random noise to HbA1c, eGFR and creatinine. A lower setting adds more. This makes a sample patient; it does not guarantee privacy.
               </p>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>Privacy Loss Parameter (ε):</span>
+                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>Noise setting (ε):</span>
                 <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#4F46E5' }}>
                   ε = {epsilon}
                 </span>
@@ -358,9 +358,9 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
               />
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--ink-muted)', marginTop: '4px' }}>
-                <span>ε = 0.1 (High Privacy)</span>
-                <span>ε = 1.0 (Balanced)</span>
-                <span>ε = 2.0 (High Precision)</span>
+                <span>ε = 0.1 (most noise)</span>
+                <span>ε = 1.0</span>
+                <span>ε = 2.0 (least noise)</span>
               </div>
             </div>
 
@@ -373,7 +373,7 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
               boxShadow: '0 4px 16px rgba(15,23,42,0.04)'
             }}>
               <h3 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 12px 0', color: 'var(--ink-primary)' }}>
-                Applied Differential Noise
+                Noise added
               </h3>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
@@ -390,9 +390,9 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
                   </span>
                 </div>
                 <div style={{ padding: '8px 12px', borderRadius: '6px', background: 'var(--canvas-bg)', display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--ink-secondary)' }}>Statistical Fidelity:</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>
-                    {twinResult?.diffSummary?.statisticalFidelity}
+                  <span style={{ color: 'var(--ink-secondary)' }}>Creatinine change:</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#4F46E5' }}>
+                    {twinResult?.diffSummary?.appliedPerturbations?.creatinineDelta}
                   </span>
                 </div>
               </div>

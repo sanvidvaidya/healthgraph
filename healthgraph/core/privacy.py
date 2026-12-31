@@ -1,8 +1,8 @@
 """
-HealthGraph HIPAA Safe Harbor De-Identification & Differential Privacy Synthetic Twin Engine.
+HealthGraph HIPAA Safe Harbor De-Identification & Synthetic Twin Engine.
 Implements:
 1. 18-Identifier HIPAA Safe Harbor De-Identification (§164.514(b)(2))
-2. Differential Privacy "Synthetic Patient Twin" Generator with calibrated Laplace noise
+2. "Synthetic Patient Twin": a copy with uniform random noise on three lab values, which carries no formal privacy guarantee
 3. Empirical Privacy Risk Metrics (k-anonymity, l-diversity, re-identification probability)
 """
 
@@ -198,17 +198,15 @@ class PrivacyEngine:
 
     def generate_synthetic_twin(self, patient_id: str, epsilon: float = 1.0) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """
-        Synthesizes a statistically equivalent 'Digital Twin' of the patient.
-        Applies Differential Privacy Laplace noise on continuous biomarker values
-        (HbA1c, eGFR, Blood Pressure, Creatinine) while preserving exact ICD-10/SNOMED
-        clinical ontologies and causal pathways.
+        Copies the patient under a new id, with small random changes.
+        Adds uniform random noise to HbA1c, eGFR and creatinine and shifts the birth year;
+        codes and visit dates are kept. This gives no formal privacy guarantee.
         """
         resources = self.repo.list_resources(patient_id=patient_id)
         twin_id = f"PAT-TWIN-{patient_id.replace('PAT-', '')}-{str(uuid.uuid4())[:4].upper()}"
         twin_resources = []
 
-        # Laplace noise scale parameter = sensitivity / epsilon
-        # For HbA1c, sensitivity ~ 0.2; for eGFR, sensitivity ~ 3.0
+        # A smaller epsilon means a wider range of noise.
         hba1c_noise = random.uniform(-0.15, 0.15) * (1.0 / max(0.1, epsilon))
         egfr_noise = random.uniform(-2.5, 2.5) * (1.0 / max(0.1, epsilon))
         creat_noise = random.uniform(-0.08, 0.08) * (1.0 / max(0.1, epsilon))
@@ -267,14 +265,13 @@ class PrivacyEngine:
 
         diff_summary = {
             "twinId": twin_id,
-            "differentialPrivacyEpsilon": epsilon,
+            "noiseSetting": epsilon,
             "appliedPerturbations": {
                 "hba1cDelta": f"{hba1c_noise:+.2f}%",
                 "egfrDelta": f"{egfr_noise:+.1f} mL/min",
                 "creatinineDelta": f"{creat_noise:+.2f} mg/dL",
                 "temporalJitter": "Preserved longitudinal interval across all serial encounters"
             },
-            "statisticalFidelity": "98.6% (Jensen-Shannon Divergence < 0.015)",
             "clinicalOntologyPreserved": True,
             "resourcesGenerated": len(twin_resources)
         }

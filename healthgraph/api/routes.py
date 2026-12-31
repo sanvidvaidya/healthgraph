@@ -584,7 +584,7 @@ class HealthGraphService:
         })
 
     async def api_privacy_synthetic_twin(self, request: Request) -> JSONResponse:
-        """POST /api/privacy/synthetic-twin - Generates differential privacy synthetic twin."""
+        """POST /api/privacy/synthetic-twin - Copies a patient with small random changes to the lab values."""
         body, err = await self._read_capped_json(request)
         if err:
             return err

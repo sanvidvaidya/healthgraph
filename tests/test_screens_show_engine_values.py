@@ -207,3 +207,32 @@ def test_subscription_event_marks_the_record_edited():
     page = component("SubscriptionsConsole.jsx")
     assert "setRecordEdited(true)" in page
     assert "EditedRecordBanner" in source(FRONTEND, "src", "App.jsx")
+
+
+def test_roster_lists_a_patient_whose_control_is_poor(tmp_path):
+    """NON_COMPLIANT is an open gap just as GAP is; the roster once listed only GAP."""
+    from healthgraph.core.actuarial import ActuarialEngine
+    from healthgraph.core.cds import evaluate_hcc_and_hedis_gaps
+
+    bundle = json.loads(source(BUNDLE_PATH))
+    for entry in bundle["entry"]:
+        if "4548-4" in json.dumps(entry["resource"].get("code", {})) and "valueQuantity" in entry["resource"]:
+            entry["resource"]["valueQuantity"]["value"] = 10.5
+    path = tmp_path / "bundle.json"
+    path.write_text(json.dumps(bundle), encoding="utf-8")
+    repo = HealthGraphService(str(path)).repo
+    gaps = {g["measureId"]: g["status"] for g in evaluate_hcc_and_hedis_gaps("PAT-VANCE-01", repo)["hedisGaps"]}
+    assert gaps["HBD"] == "NON_COMPLIANT"
+    row = next(r for r in ActuarialEngine.opportunity_roster(repo) if r["patientId"] == "PAT-VANCE-01")
+    assert any("(HBD)" in gap for gap in row["unclosedGaps"])
+
+
+def test_twin_claims_no_privacy_guarantee_or_fidelity_score():
+    """The twin gets plain uniform noise: no differential privacy, and nothing measures its fidelity."""
+    for root in (os.path.join(FRONTEND, "src"), os.path.join(BASE_DIR, "healthgraph")):
+        for folder, _, names in os.walk(root):
+            for name in names:
+                if name.endswith((".jsx", ".js", ".py")):
+                    text = source(folder, name).lower()
+                    for claim in ("laplace", "differential privacy", "differentialprivacy", "jensen-shannon"):
+                        assert claim not in text, (name, claim)

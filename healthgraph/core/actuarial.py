@@ -53,7 +53,7 @@ class ActuarialEngine:
             names = patient.get("name") or [{}]
             name = f"{' '.join(names[0].get('given', []))} {names[0].get('family', '')}".strip() or patient_id
             quality = evaluate_hcc_and_hedis_gaps(patient_id, repository)
-            gaps = [f"{g['measureName']} ({g['measureId']})" for g in quality["hedisGaps"] if g["status"] == "GAP"]
+            gaps = [f"{g['measureName']} ({g['measureId']})" for g in quality["hedisGaps"] if g["status"] in ("GAP", "NON_COMPLIANT")]
             gaps += [
                 f"{f['description']} not documented since {f['lastDocumented']}"
                 for f in quality["hccFindings"]
