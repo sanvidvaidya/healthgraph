@@ -26,7 +26,16 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 
+import { summarise } from '../recordSummary';
 import PatientTimeline from './PatientTimeline';
+import RecordTop from './RecordTop';
+
+// The story's order, tried on whichever patient is open. The alternative is the first one the rule names.
+async function checkExampleOrder(patientId) {
+  const check = await api.preOrderPgxCheck(patientId, 'Clopidogrel (Plavix)');
+  const other = check.alert?.alternativeMedications?.[0]?.split(' (')[0];
+  return { check, altCheck: other ? await api.preOrderPgxCheck(patientId, other).catch(() => null) : null };
+}
 
 export default function PatientDossier({ patientId, setPatientId, patients, onSelectResource, setCurrentTab }) {
   const [dossier, setDossier] = useState(null);
@@ -42,6 +51,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
   const [pgxData, setPgxData] = useState(null);
   const [sdohData, setSdohData] = useState(null);
   const [dossierViewMode, setDossierViewMode] = useState('timeline'); // 'timeline' | 'prior-auth' | 'hcc-risk' | 'med-rec' | 'trials'
+  const [exampleOrder, setExampleOrder] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('all');
   const [hoveredPoint, setHoveredPoint] = useState(null);
@@ -50,11 +61,12 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
   const sparklineSvgRef = useRef(null);
 
   useEffect(() => {
+    let current = true; // a slow answer for the last patient must not land on this one
     async function loadDossier() {
       if (!patientId) return;
       setLoading(true);
       try {
-        const [data, cdsAlerts, priorAuth, hcc, medRec, trials, pgx, sdoh] = await Promise.all([
+        const [data, cdsAlerts, priorAuth, hcc, medRec, trials, pgx, sdoh, example] = await Promise.all([
           api.getPatientDossier(patientId),
           api.getCdsAlerts(patientId).catch(() => null),
           api.getPriorAuthReadiness(patientId).catch(() => null),
@@ -62,8 +74,11 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           api.getMedicationRec(patientId).catch(() => null),
           api.getTrialsScreen().catch(() => null),
           api.getPatientPgxProfile(patientId).catch(() => null),
-          api.getPatientSdoh(patientId).catch(() => null)
+          api.getPatientSdoh(patientId).catch(() => null),
+          checkExampleOrder(patientId).catch(() => null)
         ]);
+        if (!current) return;
+        setExampleOrder(example);
         setDossier(data);
         setCdsData(cdsAlerts);
         setPriorAuthData(priorAuth);
@@ -75,10 +90,11 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
       } catch (err) {
         console.error('Failed to load dossier:', err);
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     }
     loadDossier();
+    return () => { current = false; };
   }, [patientId]);
 
   // Anime.js: Self-drawing biomarker sparklines whenever dossier data changes
@@ -106,7 +122,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
         });
       }
     }
-  }, [dossier]);
+  }, [dossier, showDetails]);
 
   if (loading || !dossier) {
     return (
@@ -152,9 +168,19 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
     return matched.some(m => m.patientId === patientId);
   }).length : 0;
 
+  const page = summarise({ dossier, alerts: cdsData?.alerts, priorAuth: priorAuthData, genes: pgxData, ...exampleOrder });
+
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 20px 80px' }}>
-      {/* Patient Profile Header Card */}
+    <>
+    <RecordTop key={patientId} page={page} onCheckOrder={() => setCurrentTab('pgx')} />
+    <div className="rec-wrap" style={{ paddingBottom: '56px' }}>
+      <button className="rec-more" aria-expanded={showDetails} aria-controls="record-details" onClick={() => setShowDetails(!showDetails)}>
+        {showDetails ? 'Hide details' : `Show details from all ${page.totalRecords} records`}
+      </button>
+    </div>
+    {showDetails && (
+    <div id="record-details" style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 20px 80px' }}>
+      {/* Record facts and paperwork */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -166,22 +192,6 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
         borderBottom: '1px solid var(--border-hairline)'
       }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span className="badge badge-neutral">Made-up patient</span>
-          </div>
-
-          <h1 style={{
-            fontFamily: 'var(--font-serif)',
-            fontSize: '38px',
-            fontWeight: 400,
-            letterSpacing: '-0.025em',
-            color: 'var(--ink-primary)',
-            lineHeight: 1.15,
-            marginBottom: '8px'
-          }}>
-            {patient.name?.[0]?.text || `${patient.name?.[0]?.given?.join(' ')} ${patient.name?.[0]?.family}`}
-          </h1>
-
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', fontSize: '12px', color: 'var(--ink-secondary)' }}>
             <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
               {patient.gender?.toUpperCase() || 'GENDER NOT RECORDED'}
@@ -223,7 +233,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               </span>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--ink-primary)', lineHeight: 1.35 }}>
-              {transfer.summary}
+              {(transfer.reasons || []).join(' ') || transfer.disclaimer}
             </div>
           </div>
 
@@ -1805,5 +1815,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
       )}
 
     </div>
+    )}
+    </>
   );
 }

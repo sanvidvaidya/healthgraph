@@ -20,8 +20,13 @@ export const strength = (t) => 1 - ease(t, 6.3, 6.7) * (1 - ease(t, 7.75, 7.95))
 const HEAD = 0.94; // where the bright dot sits, as a share of the width
 const DELAY = 0.7; // how much story time the line shows from edge to dot
 
-/** t is the story's own clock, so scrolling is what makes it beat. `drawn` (0 to 1) is how much of the line has appeared. */
+/** t is the story's own clock, so scrolling is what makes it beat. */
 export function drawPulse(canvas, t, drawn, still) {
+  paintLine(canvas, drawn, still ? 0 : t * 1.9, (share) => strength(t - (HEAD - share) * DELAY));
+}
+
+/** `drawn` (0 to 1) is how much of the line has appeared; level(share of the width) is how strong the beat is there. */
+export function paintLine(canvas, drawn, shift, level) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
@@ -37,8 +42,7 @@ export function drawPulse(canvas, t, drawn, still) {
 
   const head = width * HEAD * drawn;
   const gap = Math.max(150, Math.min(250, width / 5));
-  const shift = still ? 0 : t * 1.9;
-  const y = (x) => height * 0.72 - height * 0.58 * beat(x / gap + shift) * strength(t - (HEAD - x / width) * DELAY);
+  const y = (x) => height * 0.72 - height * 0.58 * beat(x / gap + shift) * level(x / width);
 
   c.beginPath();
   c.moveTo(0, y(0));
