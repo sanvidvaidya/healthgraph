@@ -47,7 +47,7 @@ python scripts/run_benchmark.py --size 1000 --seed 20261227
 
 This generates 1,000 synthetic patients from a seed, runs every rule over every
 one of them, and counts the results. The same seed always produces the same
-cohort, so every figure can be reproduced. The **Benchmark** screen on the site
+cohort, so every figure can be reproduced. The **Test the rules** page on the site
 does the same work in your browser.
 
 On 1,000 patients (11,419 FHIR resources, about 1.8 ms per patient):
@@ -161,7 +161,7 @@ Now the page checks once whether a HealthGraph server is answering. If it is (fo
 
 You can check that it is the same code:
 
-- **Verify source** on that bar lists the SHA-256 hash of every Python file the browser loaded.
+- **Check the code** on that bar lists the SHA-256 hash of every Python file the browser loaded.
 - `tests/test_web_engine_bundle.py` fails if `frontend/public/engine/engine.zip` differs by a single byte from the `healthgraph` folder. After changing Python code, run `python scripts/build_web_engine.py`.
 - `tests/test_web_bridge.py` sends the same 20 read requests and a Copilot query to the HTTP server and to the browser bridge, and checks the answers match.
 - The Pyodide runtime and wheels are downloaded at build time by `frontend/scripts/copy-pyodide.mjs`, which checks every file against Pyodide's published SHA-256 hashes.
@@ -169,10 +169,10 @@ You can check that it is the same code:
 What this changes and what it does not:
 
 - Everything is computed by the Python code, on the synthetic cohort of 5 patients. Nothing is sent anywhere. Reloading the page resets the data.
-- SMART discovery really fetches `.well-known/smart-configuration` from the public SMART Health IT sandbox, because that server allows browser requests. The token exchange is still simulated, and no real EHR (Epic, Cerner) is connected.
+- SMART discovery really fetches `.well-known/smart-configuration` from the public SMART Health IT sandbox, because that server allows browser requests. The four sign-in steps on **Connect a hospital** run against HealthGraph's own practice server, and no real EHR (Epic, Cerner) is connected.
 - REST-hook subscription deliveries are built and signed, but never actually sent.
 
-Switching on the real engine exposed two screens that only worked with the old pre-written answers. The Subscriptions screen sent event names the engine does not recognise and showed made-up delivery latency. The Interop Lab's Bulk Data button called a function that was never written, which crashed the screen. Both now show what the engine actually returns.
+Switching on the real engine exposed two screens that only worked with the old pre-written answers. The **Live alerts** page sent event names the engine does not recognise and showed made-up delivery latency. The Bulk Data button on **Checks on arrival** called a function that was never written, which crashed the screen. Both now show what the engine actually returns.
 
 ---
 

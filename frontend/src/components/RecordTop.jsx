@@ -71,7 +71,7 @@ export default function RecordTop({ page, onCheckOrder }) {
           </div>
           <button className="rec-link" onClick={onCheckOrder}>Check another medicine</button>
         </div>
-        <Heartbeat level={option.stopped ? 0 : 1} />
+        <Heartbeat level={option.level} />
       </section>
 
       <div className="rec-wrap rec-page">

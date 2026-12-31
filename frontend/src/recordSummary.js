@@ -88,7 +88,7 @@ function stoppedTop({ check, altCheck }) {
   const a = check.alert;
   const drug = withoutBrand(check.drugName);
   const options = [{
-    name: drug, button: `Order ${drug.toLowerCase()}`, stopped: true,
+    name: drug, button: `Order ${drug.toLowerCase()}`, stopped: true, level: 0,
     verdict: stoppedVerdict(a),
     steps: [['The order', drug], ['The gene result', geneResult(a)], ['The rule says', firstSentence(a.recommendation)]],
   }];
@@ -98,7 +98,7 @@ function stoppedTop({ check, altCheck }) {
       : altCheck.safetyStatus === 'NO_RULE' ? 'No gene rule of its own, so nothing to check'
         : altCheck.safetyStatus === 'PASSED' ? 'No warning from its own gene rule' : 'Its own gene check could not be completed';
     options.push({
-      name, button: `Order ${name.toLowerCase()} instead`, stopped: false,
+      name, button: `Order ${name.toLowerCase()} instead`, stopped: false, level: 1,
       verdict: 'Suggested instead. The doctor still decides.',
       steps: [['The order', name], ['The gene check', own], ['Why this one', `The ${drug.toLowerCase()} rule lists it as an alternative`]],
     });
@@ -106,9 +106,13 @@ function stoppedTop({ check, altCheck }) {
   return { kind: 'stopped', text: "An example order. It isn't in this patient's record.", options };
 }
 
+// A coded field's own text, else the name that came with its code.
+const named = (concept, record) => concept?.text || concept?.coding?.find((c) => c.display)?.display || record.id;
+const BEAT_WHEN_CRITICAL = 0.5; // the same half beat Check an order gives an order that needs a change first
+
 function top({ dossier, alerts, genes, check, altCheck }) {
   const urgent = alerts.find((a) => a.severity === 'CRITICAL' && !a.id.startsWith('PGX-'));
-  const fromAlert = (a) => ({ kind: 'alert', alertId: a.id, text: a.id.startsWith('CDS-INTEGRITY-MISSING-PRAC') ? "So nobody can confirm who wrote it." : a.summary, options: [{ stopped: false, verdict: alertTitle(a), steps: [['What to do', plain(a.recommendation)]] }] });
+  const fromAlert = (a) => ({ kind: 'alert', alertId: a.id, text: a.id.startsWith('CDS-INTEGRITY-MISSING-PRAC') ? "So nobody can confirm who wrote it." : a.summary, options: [{ stopped: false, level: a.severity === 'CRITICAL' ? BEAT_WHEN_CRITICAL : 1, verdict: alertTitle(a), steps: [['What to do', plain(a.recommendation)]] }] });
   if (urgent) return fromAlert(urgent);
   if (check?.alert && check.allowOrder === false && check.alert.severity === 'CRITICAL') return stoppedTop({ check, altCheck });
 
@@ -119,13 +123,13 @@ function top({ dossier, alerts, genes, check, altCheck }) {
     return {
       kind: 'medicine', text: "This medicine is in the patient's record now.",
       alertId: alerts.find((a) => a.id.includes(variant.gene) || a.title.includes(variant.gene))?.id,
-      options: [{ stopped: false, verdict: 'One current medicine needs a second look.', steps: [
+      options: [{ stopped: false, level: 1, verdict: 'One current medicine needs a second look.', steps: [
         ['The medicine', order ? medicine(order.title) : drug.drug], ['The gene result', geneResult(variant)], ['The rule says', drug.recommendation]] }],
     };
   }
   if (alerts.length) return fromAlert(alerts[0]);
   return {
-    kind: 'quiet', options: [{ stopped: false, verdict: 'No warnings in this record.', steps: [] }],
+    kind: 'quiet', options: [{ stopped: false, level: 1, verdict: 'No warnings in this record.', steps: [] }],
     text: genes?.profileFound ? 'The rules found nothing to flag.' : "There are no gene results on file, so new orders can't be checked against this patient's genes.",
   };
 }
@@ -137,11 +141,14 @@ export function summarise(input) {
   const patient = dossier.patient || {};
   const events = dossier.timeline?.events || [];
   const name = patient.name?.[0]?.text || [...(patient.name?.[0]?.given || []), patient.name?.[0]?.family].filter(Boolean).join(' ') || patient.id;
-  const conditions = [...new Set(events.filter((e) => e.resourceType === 'Condition').map((e) => {
-    return plainCondition(e.title.replace(/^Condition Diagnosed: /, ''));
-  }))];
+  // Read from the records themselves: the timeline leaves out anything that has no date.
+  const dated = (type, ...fields) => {
+    const on = (r) => fields.map((f) => r[f]).find(Boolean) || '9999';
+    return [...(dossier.resourcesByType?.[type] || [])].sort((a, b) => on(a).localeCompare(on(b)));
+  };
+  const conditions = [...new Set(dated('Condition', 'onsetDateTime', 'recordedDate').map((c) => plainCondition(named(c.code, c))))];
   const first = top({ ...input, alerts });
-  const medicines = events.filter((e) => e.resourceType === 'MedicationRequest' && e.status === 'active').map((e) => medicine(e.title));
+  const medicines = dated('MedicationRequest', 'authoredOn').filter((m) => m.status === 'active').map((m) => medicine(named(m.medicationCodeableConcept, m)));
 
   const matters = alerts.filter((a) => a.id !== first.alertId).map((a) => ({ title: alertTitle(a), text: plain(a.recommendation), urgent: a.severity !== 'INFO' }));
   matters.push({ title: medicines.length ? plural(medicines.length, 'current medicine') : 'No current medicines', text: medicines.length ? list(medicines) : 'None are listed as active in this record.' });

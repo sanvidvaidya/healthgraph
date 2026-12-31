@@ -75,6 +75,8 @@ export default function App() {
     initData();
   }, []);
 
+  // Counts imports and resets, so an open page rereads the records even when the patient stays the same.
+  const [recordsVersion, setRecordsVersion] = useState(0);
   const handleImportSuccess = async (importedPatientId) => {
     try {
       const [statsData, patientsData] = await Promise.all([
@@ -83,6 +85,7 @@ export default function App() {
       ]);
       setStats(statsData);
       setPatients(patientsData);
+      setRecordsVersion((n) => n + 1);
       if (importedPatientId) {
         setSelectedPatientId(importedPatientId);
         setCurrentTab('dossier');
@@ -123,7 +126,7 @@ export default function App() {
       <EditedRecordBanner />
 
       {/* Main View Transition Container (Motion) */}
-      <main style={{ flex: 1 }}>
+      <main key={recordsVersion} style={{ flex: 1 }}>
         {/* One screen failing must never blank the whole site. */}
         <ErrorBoundary resetKey={currentTab}>
         <AnimatePresence mode="wait">

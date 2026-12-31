@@ -52,9 +52,8 @@ Healthcare information does not originate in a single centralized database; it i
                                                    ▼
 ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │                                  BESPOKE USER INTERFACE LAYER                                         │
-│  - Single-Page Web Shell (Vanilla HTML5 / CSS3 / ES6, Zero external CDN dependencies)                 │
-│  - 12 First-Class Views: Home, Interop Lab, Patients, Resources, Relationships, Timeline,            │
-│    Data Quality, Terminology, API, Architecture, Method, Import/Export                                │
+│  - Single-page React app, built with Vite                                                             │
+│  - Pages in four groups: Patient, Orders, Data and Proof, plus the opening story                      │
 └───────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 

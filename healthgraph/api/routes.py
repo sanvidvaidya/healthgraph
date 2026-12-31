@@ -1,3 +1,4 @@
+from healthgraph.core.resolver import concept_name
 from healthgraph.core.pharmacogenomics import PharmacogenomicsEngine, CPIC_RULES
 """
 HealthGraph REST & FHIR R4 API Routes.
@@ -470,6 +471,8 @@ class HealthGraphService:
         body, err = await self._read_capped_json(request)
         if err:
             return err
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "Payload must be a FHIR Resource"}, status_code=400)
         from healthgraph.core.chaos import check_against_repository
         report = self.validator.validate_resource(body)
         return JSONResponse({
@@ -763,6 +766,8 @@ class HealthGraphService:
         body, err = await self._read_capped_json(request)
         if err:
             return err
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "Payload must be a FHIR Resource"}, status_code=400)
 
         report = self.validator.validate_resource(body)
         return JSONResponse(report.to_dict())
@@ -1547,13 +1552,19 @@ class HealthGraphService:
             return JSONResponse({"error": f"No patient {patient_id} is loaded."}, status_code=404)
 
         changes: List[str] = []
+        changed = False
 
         def set_observation_value(loinc: str, new_value: float, label: str, unit: str) -> None:
+            nonlocal changed
             observation = self._whatif_latest_observation(patient_id, loinc)
             if not observation:
                 changes.append(f"No {label} result exists for this patient, so none was changed.")
                 return
             old = (observation.get("valueQuantity") or {}).get("value")
+            if old == round(float(new_value), 1):
+                changes.append(f"Latest {label} is already {old}, so nothing was changed.")
+                return
+            changed = True
             observation.setdefault("valueQuantity", {"unit": unit})
             observation["valueQuantity"]["value"] = round(float(new_value), 1)
             self.repo.insert_resource(observation, overwrite=True)
@@ -1571,8 +1582,13 @@ class HealthGraphService:
         # Removing a genetic result has to clear the engine's in-memory profile
         # as well, because that is consulted before the FHIR records.
         remove_genes = body.get("remove_genes") or body.get("removeGenes") or []
+        profile = self.pgx_engine.extract_patient_pgx_profile(patient_id) if remove_genes else []
+        missing = [g for g in remove_genes if g not in {gp.gene for gp in profile}]
+        if missing:
+            changes.append(f"No genetic result for {', '.join(missing)} exists for this patient, so none was removed.")
+        remove_genes = [g for g in remove_genes if g not in missing]
         if remove_genes:
-            profile = self.pgx_engine.extract_patient_pgx_profile(patient_id)
+            changed = True
             kept = [gp for gp in profile if gp.gene not in remove_genes]
             self.pgx_engine.register_patient_profile(patient_id, kept)
             for gene in remove_genes:
@@ -1601,12 +1617,13 @@ class HealthGraphService:
                         if not ((e.get("resource") or {}).get("resourceType") == "Condition"
                                 and (e.get("resource") or {}).get("id") == condition.get("id"))
                     ]
+                    changed = True
                     changes.append(f"Removed the diagnosis {condition.get('id')} ({prefix}).")
 
         remove_medications = body.get("remove_medications") or body.get("removeMedications") or []
         for word in remove_medications:
             for med in (self.repo.list_resources(resource_type="MedicationRequest", patient_id=patient_id) or []):
-                text = ((med.get("medicationCodeableConcept") or {}).get("text") or "").lower()
+                text = concept_name(med.get("medicationCodeableConcept"), "").lower()
                 if word.lower() in text:
                     self.repo.delete_resource("MedicationRequest", med.get("id"))
                     self.bundle["entry"] = [
@@ -1614,6 +1631,7 @@ class HealthGraphService:
                         if not ((e.get("resource") or {}).get("resourceType") == "MedicationRequest"
                                 and (e.get("resource") or {}).get("id") == med.get("id"))
                     ]
+                    changed = True
                     changes.append(f"Removed the {word} prescription ({med.get('id')}).")
 
         if not changes:
@@ -1627,6 +1645,7 @@ class HealthGraphService:
             "patientId": patient_id,
             "patientName": self.patient_display_name(patient_id),
             "changes": changes,
+            "changed": changed,
             "alerts": alerts,
             "alertCount": len(alerts),
             "note": "Every screen now recomputes from the changed record. Reset restores the original.",

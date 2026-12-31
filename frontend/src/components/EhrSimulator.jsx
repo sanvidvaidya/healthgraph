@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Monitor, 
@@ -40,6 +40,8 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
   // it away and turn green even when a card said the order must not be signed.
   const [signResult, setSignResult] = useState(null);
   const [loadingHook, setLoadingHook] = useState(false);
+  // Counts changes to the order or the patient. An answer asked for before the last change is dropped.
+  const version = useRef(0);
   const [activeCardView, setActiveCardView] = useState('formatted'); // 'formatted' | 'raw'
 
   const catalogOrders = [
@@ -52,22 +54,29 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
 
   // Trigger patient-view hook when patient changes
   useEffect(() => {
+    let current = true;
     async function triggerPatientView() {
+      setPatientCards([]);
       setLoadingHook(true);
       try {
         const res = await api.callCdsHook('patient-view', patientId);
-        setPatientCards(res.cards || []);
+        if (current) setPatientCards(res.cards || []);
       } catch (err) {
         console.error('Failed to trigger patient-view hook:', err);
       } finally {
-        setLoadingHook(false);
+        if (current) setLoadingHook(false);
       }
     }
     triggerPatientView();
+    return () => { current = false; };
   }, [patientId]);
 
   // Trigger order-select hook when order selections change
   useEffect(() => {
+    const asked = ++version.current;
+    setSignedState(false);
+    setSignResult(null);
+    setOrderCards([]);
     async function triggerOrderSelect() {
       if (selectedOrders.length === 0) {
         setOrderCards([]);
@@ -75,7 +84,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
       }
       try {
         const res = await api.callCdsHook('order-select', patientId, { selections: selectedOrders });
-        setOrderCards(res.cards || []);
+        if (asked === version.current) setOrderCards(res.cards || []);
       } catch (err) {
         console.error('Failed to trigger order-select hook:', err);
       }
@@ -84,8 +93,6 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
   }, [selectedOrders, patientId]);
 
   const handleToggleOrder = (orderName) => {
-    setSignedState(false);
-    setSignResult(null);
     setSelectedOrders(prev => 
       prev.includes(orderName) 
         ? prev.filter(o => o !== orderName) 
@@ -94,9 +101,11 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
   };
 
   const handleSignOrders = async () => {
+    const asked = ++version.current;
     setLoadingHook(true);
     try {
       const res = await api.callCdsHook('order-sign', patientId, { orders: selectedOrders });
+      if (asked !== version.current) return;
       const cards = res.cards || [];
       setOrderCards(cards);
       const blocked = cards.some(card => card.indicator === 'critical' || (card.hardStops || 0) > 0);
@@ -105,6 +114,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
       setSignedState(!blocked);
     } catch (err) {
       console.error('Sign error:', err);
+      if (asked !== version.current) return;
       setSignResult({ blocked: true, cards: [], error: 'The signing check could not be run, so nothing was signed.' });
       setSignedState(false);
     } finally {

@@ -4,7 +4,7 @@ Allows developers and healthtech teams to stress-test their FHIR pipelines
 by simulating real-world dirty data patterns.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 
 
@@ -91,18 +91,34 @@ REFERENCE_FIELDS = ("subject", "encounter", "requester", "performer", "recorder"
 
 
 def _parse_dt(value: Optional[str]) -> Optional[datetime]:
+    """A time with no zone is read as UTC, so any two dates can be compared."""
     if not value or not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _obj(value: Any) -> Dict[str, Any]:
+    """Records arrive unchecked: a field of the wrong kind reads as empty, and the validator reports it."""
+    return value if isinstance(value, dict) else {}
+
+
+def _objs(value: Any) -> List[Dict[str, Any]]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _text(value: Any) -> str:
+    return value.strip().lower() if isinstance(value, str) else ""
 
 
 def _name_tokens(patient: Dict[str, Any]):
-    name = (patient.get("name") or [{}])[0]
-    family = (name.get("family") or "").strip().lower()
-    given = [g.strip().lower() for g in name.get("given") or [] if g]
+    name = (_objs(patient.get("name")) or [{}])[0]
+    family = _text(name.get("family"))
+    given = name.get("given")
+    given = [_text(g) for g in given if _text(g)] if isinstance(given, list) else []
     return family, given
 
 
@@ -112,7 +128,7 @@ def _check_mpi(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> Li
     family, given = _name_tokens(resource)
     if not family or not given:
         return findings
-    own_systems = {i.get("system") for i in resource.get("identifier") or []}
+    own_systems = {i.get("system") for i in _objs(resource.get("identifier"))}
     for key, other in store.items():
         if other.get("resourceType") != "Patient" or other.get("id") == resource.get("id"):
             continue
@@ -124,7 +140,7 @@ def _check_mpi(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> Li
         same_gender = resource.get("gender") == other.get("gender")
         if not (same_dob and same_gender):
             continue
-        other_systems = {i.get("system") for i in other.get("identifier") or []}
+        other_systems = {i.get("system") for i in _objs(other.get("identifier"))}
         findings.append({
             "scenario": "MPI_MISMATCH",
             "check": "Probable duplicate patient",
@@ -146,15 +162,20 @@ def _check_mpi(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> Li
 
 def _check_temporal(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     """An observation dated before the encounter it points to began."""
-    ref = (resource.get("encounter") or {}).get("reference")
+    ref = _obj(resource.get("encounter")).get("reference")
     effective = _parse_dt(resource.get("effectiveDateTime"))
-    if not ref or not effective:
+    if not isinstance(ref, str) or not effective:
         return []
     encounter = store.get(ref)
     if not encounter:
         return []
-    start = _parse_dt((encounter.get("period") or {}).get("start"))
-    if not start or effective >= start:
+    began = _obj(encounter.get("period")).get("start")
+    start = _parse_dt(began)
+    if not start:
+        return []
+    # A date with no time only says which day, so it is compared by day.
+    by_day = "T" not in resource["effectiveDateTime"] or "T" not in began
+    if (effective.date() >= start.date()) if by_day else (effective >= start):
         return []
     days = (start - effective).days
     return [{
@@ -163,9 +184,9 @@ def _check_temporal(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) 
         "severity": "ERROR",
         "message": (
             f"effectiveDateTime {resource.get('effectiveDateTime')} is {days} day(s) before {ref} started "
-            f"({(encounter.get('period') or {}).get('start')})."
+            f"({began})."
         ),
-        "evidence": {"encounter": ref, "encounterStart": (encounter.get("period") or {}).get("start"),
+        "evidence": {"encounter": ref, "encounterStart": began,
                      "effectiveDateTime": resource.get("effectiveDateTime"), "daysBefore": days},
     }]
 
@@ -177,7 +198,7 @@ def _check_references(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]
         value = resource.get(field)
         for item in value if isinstance(value, list) else [value]:
             ref = (item or {}).get("reference") if isinstance(item, dict) else None
-            if not ref or ref.startswith("#") or "/" not in ref:
+            if not isinstance(ref, str) or ref.startswith("#") or "/" not in ref:
                 continue
             if ref in store:
                 continue
@@ -195,9 +216,9 @@ def _check_units(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> 
     """A molar unit on a LOINC code whose property is mass per volume."""
     if resource.get("resourceType") != "Observation":
         return []
-    qty = resource.get("valueQuantity") or {}
+    qty = _obj(resource.get("valueQuantity"))
     unit = qty.get("code") or qty.get("unit")
-    for coding in (resource.get("code") or {}).get("coding") or []:
+    for coding in _objs(_obj(resource.get("code")).get("coding")):
         if coding.get("system") != "http://loinc.org":
             continue
         rule = LOINC_UNIT_PROPERTY.get(coding.get("code"))

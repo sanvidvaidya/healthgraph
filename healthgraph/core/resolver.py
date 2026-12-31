@@ -11,6 +11,14 @@ from typing import Dict, Any, List, Set, Tuple, Optional
 from collections import defaultdict
 
 
+def concept_name(concept: Any, default: str) -> str:
+    """What a coded field calls itself: its text, else the name that came with its code."""
+    if not isinstance(concept, dict):
+        return default
+    names = [concept.get("text")] + [c.get("display") for c in concept.get("coding") or [] if isinstance(c, dict)]
+    return next((n for n in names if n), default)
+
+
 @dataclass(slots=True)
 class ResolvedReference:
     """Detailed resolution status for a single reference relationship."""
@@ -174,7 +182,7 @@ class ReferenceResolver:
         elif res_type == "Organization":
             return res.get("name", "Organization")
         elif "code" in res and isinstance(res["code"], dict):
-            return res["code"].get("text", res.get("id"))
+            return concept_name(res["code"], res.get("id"))
         elif "medicationCodeableConcept" in res:
-            return res["medicationCodeableConcept"].get("text", res.get("id"))
+            return concept_name(res["medicationCodeableConcept"], res.get("id"))
         return f"{res_type} {res.get('id')}"

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlaskConical, RotateCcw, Loader2, AlertTriangle } from 'lucide-react';
 import { api } from '../api';
 import { setRecordEdited, useRecordEdited } from '../editedRecord';
+import { editableFacts } from '../editable';
 
 /**
  * Lets a visitor change one fact in the patient's record and watch every
@@ -16,8 +17,10 @@ const SEVERITY_COLOURS = {
 };
 
 export default function WhatIfPanel({ patientId, patientName, onChanged }) {
-  const [egfr, setEgfr] = useState(57);
-  const [hba1c, setHba1c] = useState(7.0);
+  const [facts, setFacts] = useState(null); // what this patient's record holds, so nothing else is offered
+  const [egfr, setEgfr] = useState(null);
+  const [hba1c, setHba1c] = useState(null);
+  const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -25,13 +28,29 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
   // reads, so the flag has to outlive this panel being unmounted.
   const dirty = useRecordEdited();
 
+  useEffect(() => {
+    let current = true;
+    Promise.all([api.getPatientDossier(patientId), api.getPatientPgxProfile(patientId)]).then(([dossier, genes]) => {
+      if (!current) return;
+      const found = editableFacts(dossier, genes);
+      setFacts(found);
+      setEgfr(found.egfr);
+      setHba1c(found.hba1c);
+    }).catch(() => current && setError('This record could not be loaded, so it cannot be edited.'));
+    return () => { current = false; };
+  }, [patientId, version]);
+
+  // An answer about the last patient must not stand under this one.
+  useEffect(() => { setFacts(null); setEgfr(null); setHba1c(null); setResult(null); setError(null); }, [patientId]);
+
   const apply = async (body, label) => {
     setBusy(true);
     setError(null);
     try {
       const payload = await api.applyWhatIf({ patient_id: patientId, ...body });
       setResult({ ...payload, label });
-      setRecordEdited(true);
+      if (payload.changed) setRecordEdited(true);
+      setVersion((n) => n + 1);
       if (onChanged) onChanged();
     } catch (err) {
       setError(err?.message || 'The change could not be applied.');
@@ -47,8 +66,7 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
       await api.resetBundle();
       setResult(null);
       setRecordEdited(false);
-      setEgfr(57);
-      setHba1c(7.0);
+      setVersion((n) => n + 1);
       if (onChanged) onChanged();
     } catch (err) {
       setError(err?.message || 'The records could not be restored.');
@@ -122,8 +140,15 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
         record. Nothing here is pre-written, so you can check that for yourself.
       </p>
 
+      {facts && !Object.values(facts).some((fact) => fact !== null && fact !== false) && (
+        <p style={{ fontSize: '16px', color: 'var(--ink-primary)', margin: 0 }}>
+          This record has no kidney, blood sugar or CYP2C19 result, and no diabetes or metformin, so there is nothing to
+          change here. Choose Eleanor Vance at the top to try it.
+        </p>
+      )}
+
       <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 240px' }}>
+        {egfr !== null && <div style={{ flex: '1 1 240px' }}>
           <label htmlFor="whatif-egfr" style={{ fontSize: '15px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
             Kidney function (eGFR): {egfr}
           </label>
@@ -132,7 +157,7 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
             type="range"
             className="whatif-range"
             min="8"
-            max="120"
+            max={Math.max(120, facts?.egfr ?? 0)}
             step="1"
             value={egfr}
             onChange={(e) => setEgfr(Number(e.target.value))}
@@ -142,9 +167,9 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
           <div style={{ marginTop: '6px' }}>
             {button(`Set the latest result to ${egfr}`, () => apply({ egfr }, `eGFR ${egfr}`), 'primary')}
           </div>
-        </div>
+        </div>}
 
-        <div style={{ flex: '1 1 240px' }}>
+        {hba1c !== null && <div style={{ flex: '1 1 240px' }}>
           <label htmlFor="whatif-a1c" style={{ fontSize: '15px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
             Blood sugar (HbA1c): {hba1c.toFixed(1)}%
           </label>
@@ -163,13 +188,13 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
           <div style={{ marginTop: '6px' }}>
             {button(`Set the latest result to ${hba1c.toFixed(1)}%`, () => apply({ hba1c }, `HbA1c ${hba1c}`), 'primary')}
           </div>
-        </div>
+        </div>}
       </div>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
-        {button('Delete the CYP2C19 genetic result', () => apply({ remove_genes: ['CYP2C19'] }, 'CYP2C19 removed'))}
-        {button('Delete the diabetes diagnosis', () => apply({ remove_conditions: ['E11'] }, 'diabetes removed'))}
-        {button('Delete the metformin prescription', () => apply({ remove_medications: ['metformin'] }, 'metformin removed'))}
+        {facts?.cyp2c19 && button('Delete the CYP2C19 genetic result', () => apply({ remove_genes: ['CYP2C19'] }, 'CYP2C19 removed'))}
+        {facts?.diabetes && button('Delete the diabetes diagnosis', () => apply({ remove_conditions: ['E11'] }, 'diabetes removed'))}
+        {facts?.metformin && button('Delete the metformin prescription', () => apply({ remove_medications: ['metformin'] }, 'metformin removed'))}
       </div>
 
       {busy && (

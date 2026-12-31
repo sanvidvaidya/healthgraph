@@ -50,6 +50,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
   const [query, setQuery] = useState(PRESET_QUERIES[0]);
   const [customQueryText, setCustomQueryText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [result, setResult] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   // One effect asks, whoever or whatever changed. Asking from the button as well sent two
@@ -57,9 +58,12 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
   useEffect(() => {
     let current = true;
     setIsLoading(true);
+    setFailed(false);
+    setResult(null); // the last answer must not stand under a new question or patient
+    setSelectedNode(null);
     api.queryClinicalCopilot(patientId, query.type, query.text || '')
-      .then((res) => { if (current) { setResult(res); setSelectedNode(null); } })
-      .catch((err) => console.error("Copilot query failed:", err))
+      .then((res) => { if (current) setResult(res); })
+      .catch((err) => { console.error("Copilot query failed:", err); if (current) setFailed(true); })
       .finally(() => { if (current) setIsLoading(false); });
     return () => { current = false; };
   }, [patientId, query]);
@@ -235,10 +239,10 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={18} color="#059669" />
                 <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>
-                  {words(result?.verdict) || "No answer yet"}
+                  {words(result?.verdict) || (failed ? 'The answer could not be loaded. Pick a question to try again.' : "No answer yet")}
                 </span>
               </div>
-              <span style={{
+              {result?.groundingCheck && <span style={{
                 fontSize: '13px',
                 fontFamily: 'var(--font-mono)',
                 background: 'rgba(16, 185, 129, 0.1)',
@@ -247,10 +251,10 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
                 borderRadius: '4px',
                 fontWeight: 600
               }}>
-                {result?.groundingCheck?.citationsMissing?.length
+                {result.groundingCheck.citationsMissing?.length
                   ? `${result.groundingCheck.citationsMissing.length} record(s) missing`
                   : 'Every record it names was found'}
-              </span>
+              </span>}
             </div>
 
             <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink-primary)', margin: '0 0 10px 0', lineHeight: '1.4' }}>

@@ -94,6 +94,8 @@ function FullMap({ map, picked, onPick }) {
   );
 }
 
+const count = (n, word) => `${n || 'no'} ${word}${n === 1 ? '' : 's'}`;
+
 export default function RelationshipGraph({ patientId, onSelectResource }) {
   const [map, setMap] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -122,6 +124,10 @@ export default function RelationshipGraph({ patientId, onSelectResource }) {
     return <section className="rec-band con-wait"><div className="rec-wrap"><h1>Connections</h1><p role="status">{failed ? 'The record could not be loaded. Choose the patient again to retry.' : 'Joining up the record.'}</p></div></section>;
   }
 
+  if (!map.start) {
+    return <section className="rec-band con-wait"><div className="rec-wrap"><h1>Connections</h1><p>{map.patient || 'This patient'} has no other records yet, so there is nothing to connect.</p></div></section>;
+  }
+
   const recentre = !map.focuses.includes(focus);
   const all = Object.values(map.nodes);
   const around = all.filter((n) => n.kind === 'People and places').length;
@@ -142,7 +148,7 @@ export default function RelationshipGraph({ patientId, onSelectResource }) {
       <div className={full ? 'rec-wrap rec-page con-wide' : 'rec-wrap rec-page'}>
         <section>
           <h2>The full map</h2>
-          <p>All {all.length - around} records, the {around === 1 ? 'one person or place' : `${around} people and places`} they name, and the {map.links.length} links between them. Links to {map.patient} aren't drawn, because every record has one.</p>
+          <p>{count(all.length - around, 'record')}, {around === 1 ? 'one person or place' : `${around || 'no'} people or places`} they name, and {count(map.links.length, 'link')} between them. Links to {map.patient} aren't drawn, because every record has one.</p>
           <button className="rec-more con-show" aria-expanded={full} onClick={() => setFull(!full)}>{full ? 'Hide the full map' : 'Show the full map'}</button>
           {full && <FullMap map={map} picked={picked} onPick={setPicked} />}
         </section>

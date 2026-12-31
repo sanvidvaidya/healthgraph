@@ -72,7 +72,7 @@ export default function InteropLab({ onSelectResource }) {
           ) || null
         );
         if (scenarios && scenarios['DANGLING_PROVENANCE']) {
-          api.validateResource(scenarios['DANGLING_PROVENANCE'].sample).then(setChaosValidationResult).catch(() => null);
+          handleInjectChaos('DANGLING_PROVENANCE', scenarios);
         }
       } catch (err) {
         console.error('Failed to load interop pipeline:', err);
@@ -126,9 +126,11 @@ export default function InteropLab({ onSelectResource }) {
     }
   };
 
-  const handleInjectChaos = async (key) => {
+  // The first load passes the scenarios in, because state set a moment ago is not readable yet.
+  const handleInjectChaos = async (key, scenarios = chaosScenarios) => {
     setActiveChaosKey(key);
-    const sc = chaosScenarios?.[key];
+    setChaosValidationResult(null); // the last fault's answer must not stand under this one
+    const sc = scenarios?.[key];
     if (!sc) return;
     try {
       // The validator alone cannot see these anomalies; the repository checks can.

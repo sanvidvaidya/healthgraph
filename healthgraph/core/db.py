@@ -9,6 +9,8 @@ import sqlite3
 import json
 from typing import List, Dict, Any, Optional, Tuple
 
+from healthgraph.core.resolver import concept_name
+
 
 class FHIRRepository:
     """Manages SQLite storage and indexing of FHIR resources."""
@@ -108,7 +110,7 @@ class FHIRRepository:
         elif res_type == "MedicationRequest":
             med = resource.get("medicationCodeableConcept")
             if isinstance(med, dict):
-                title = med.get("text")
+                title = concept_name(med, "")
         elif res_type == "Encounter":
             types = resource.get("type", [])
             if types and isinstance(types[0], dict):

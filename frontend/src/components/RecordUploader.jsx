@@ -14,6 +14,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { api } from '../api';
+import { setRecordEdited } from '../editedRecord';
 
 const PRESETS = [
   {
@@ -254,6 +255,7 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
     setStatusMsg({ type: 'info', text: 'Resetting to standard baseline cohort...' });
     try {
       await api.resetBundle();
+      setRecordEdited(false);
       setStatusMsg({ type: 'success', text: 'Reset complete. Standard cohort restored.' });
       setTimeout(() => {
         if (onImportSuccess) onImportSuccess('PAT-VANCE-01');

@@ -54,6 +54,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
   const [exampleOrder, setExampleOrder] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [activeCategory, setActiveCategory] = useState('all');
   const [hoveredPoint, setHoveredPoint] = useState(null);
   const [selectedPoint, setSelectedPoint] = useState(null);
@@ -65,6 +66,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
     async function loadDossier() {
       if (!patientId) return;
       setLoading(true);
+      setFailed(false);
       try {
         const [data, cdsAlerts, priorAuth, hcc, medRec, trials, pgx, sdoh, example] = await Promise.all([
           api.getPatientDossier(patientId),
@@ -89,6 +91,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
         setSdohData(sdoh);
       } catch (err) {
         console.error('Failed to load dossier:', err);
+        // Never leave the last patient's record on screen under this one's name.
+        if (current) { setDossier(null); setFailed(true); }
       } finally {
         if (current) setLoading(false);
       }
@@ -123,6 +127,10 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
       }
     }
   }, [dossier, showDetails]);
+
+  if (failed) {
+    return <section className="rec-band con-wait"><div className="rec-wrap"><h1>Record</h1><p role="alert">This record could not be loaded. Choose the patient again, or reload the page.</p></div></section>;
+  }
 
   if (loading || !dossier) {
     return (
@@ -303,7 +311,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                 CLINICAL DECISION SUPPORT (CDS) INTELLIGENCE
               </span>
               <span className="badge badge-spruce" style={{ fontSize: '13px' }}>
-                {cdsData.totalAlerts} {cdsData.totalAlerts === 1 ? 'Rule Evaluated' : 'Rules Evaluated'}
+                {cdsData.totalAlerts} {cdsData.totalAlerts === 1 ? 'warning or note' : 'warnings and notes'}
               </span>
             </div>
             <div style={{ display: 'flex', gap: '8px', fontSize: '13px', fontFamily: 'var(--font-mono)' }}>

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import PageTop, { More } from './PageTop';
 import { api } from '../api';
+import { messageParts } from '../oldMessage';
 
 const PRESETS = {
   hl7_adt: {
@@ -152,10 +153,10 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
     if (!convertedResult?.bundle) return;
     setIngestState('ingesting');
     try {
-      await api.importBundle(convertedResult.bundle, 'merge');
+      const saved = await api.importBundle(convertedResult.bundle, 'merge');
       setIngestState('done');
       if (onImportSuccess) {
-        onImportSuccess('PAT-IMPORT-HL7');
+        onImportSuccess(saved.importedPatientId);
       }
     } catch (err) {
       console.error('Ingest failed:', err);
@@ -164,69 +165,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
   };
 
   // Parse raw HL7 into structured segment blocks for the Visual Mode
-  const parsedSegments = React.useMemo(() => {
-    if (format === 'ccda') {
-      return [
-        { seg: 'HEADER', title: 'ClinicalDocument Header', status: 'mapped', detail: 'Realm: US • Effective: 2024-04-12 • Type: CCD R2.1', targetType: 'Bundle' },
-        { seg: 'PATIENT', title: 'recordTarget / patientRole', status: 'mapped', detail: 'Daniel Okafor (1002384) • Male • DOB 1966-04-12', targetType: 'Patient' },
-        { seg: 'PROBLEM', title: 'ProblemSection / entry', status: 'mapped', detail: 'ICD-10: E11.9 (Type 2 diabetes mellitus)', targetType: 'Condition' },
-        { seg: 'NARRATIVE', title: 'Unstructured <text> Blocks', status: 'lost', detail: 'Raw clinical prose lacks discrete LOINC/SNOMED terminology coding', targetType: 'Loss' }
-      ];
-    }
-
-    const lines = rawInput.split('\n').map(l => l.trim()).filter(Boolean);
-    return lines.map(line => {
-      const parts = line.split('|');
-      const segName = parts[0].toUpperCase();
-      let status = 'mapped';
-      let title = segName;
-      let detail = line;
-      let targetType = 'Unknown';
-
-      if (segName === 'MSH') {
-        title = 'Message Header';
-        detail = `Sending: ${parts[2] || 'APP'} • MsgType: ${parts[8] || 'ADT'} • Time: ${parts[6] || 'NOW'}`;
-        targetType = 'Bundle';
-      } else if (segName === 'PID') {
-        title = 'Patient Identification';
-        detail = `ID: ${parts[3] || 'MRN'} • Name: ${parts[5]?.replace('^', ', ') || 'Unknown'} • DOB: ${parts[7] || 'N/A'}`;
-        targetType = 'Patient';
-      } else if (segName === 'PV1') {
-        title = 'Patient Visit / Encounter';
-        detail = `Class: ${parts[2] === 'O' ? 'Outpatient' : parts[2] === 'I' ? 'Inpatient' : 'Ambulatory'} • Attending: ${parts[7] || 'Staff'}`;
-        status = 'inferred';
-        targetType = 'Encounter';
-      } else if (segName === 'DG1') {
-        title = 'Diagnosis Entry';
-        detail = `Code: ${parts[3]?.replace('^', ' - ') || 'ICD-10'}`;
-        targetType = 'Condition';
-      } else if (segName === 'OBX') {
-        title = 'Observation / Result';
-        detail = `${parts[3]?.split('^')[1] || 'Unnamed result'}: ${parts[5]} ${parts[6] || ''} (LOINC: ${parts[3]?.split('^')[0]})`;
-        targetType = 'Observation';
-      } else if (segName === 'OBR') {
-        title = 'Observation Request';
-        detail = `Panel: ${parts[4]?.replace('^', ' ') || 'Diagnostic Panel'}`;
-        targetType = 'ServiceRequest';
-      } else if (segName === 'RXO') {
-        title = 'Pharmacy Dispense Order';
-        detail = `Rx: ${parts[1]?.replace('^', ' ') || 'Medication'}`;
-        targetType = 'MedicationRequest';
-      } else if (segName.startsWith('Z')) {
-        title = 'Vendor Custom Extension (Z-Segment)';
-        detail = `Non-standard hospital extension '${segName}' dropped without custom profile.`;
-        status = 'lost';
-        targetType = 'Loss';
-      } else if (segName === 'NTE') {
-        title = 'Unstructured Comment Note';
-        detail = parts[3] || 'Free-text note without terminology anchor.';
-        status = 'lost';
-        targetType = 'Loss';
-      }
-
-      return { seg: segName, title, status, detail, raw: line, targetType };
-    });
-  }, [rawInput, format]);
+  const parsedSegments = React.useMemo(() => messageParts(format, rawInput, convertedResult?.bundle), [rawInput, format, convertedResult]);
 
   const audit = convertedResult?.audit;
   const fidelityScore = audit?.semanticFidelityScore;

@@ -60,7 +60,8 @@ export function buildMap({ graph, events, alerts, genes, check }) {
       ...(a.alternativeMedications || []).slice(0, 2).map((m) => ({ from: EXAMPLE, relation: 'Suggested instead', name: withoutBrand(m) })),
     );
   }
-  const own = medicines.length ? medicines : Object.values(nodes).filter((n) => ['Conditions', 'Visits'].includes(n.kind));
+  const others = Object.values(nodes);
+  const own = [medicines, others.filter((n) => ['Conditions', 'Visits'].includes(n.kind)), others].find((group) => group.length) || [];
   const focuses = [...(example ? [EXAMPLE] : []), ...own.map((n) => n.id)];
   return { patient: patient?.title || '', nodes, links, rules, geneLinks, example, focuses, start: focuses[0] };
 }

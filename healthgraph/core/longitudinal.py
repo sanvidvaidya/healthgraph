@@ -9,6 +9,8 @@ from typing import Dict, Any, List, Optional
 from collections import defaultdict
 from datetime import datetime
 
+from healthgraph.core.resolver import concept_name
+
 
 class TimelineEvent:
     """A discrete temporal healthcare event."""
@@ -128,7 +130,7 @@ class LongitudinalEngine:
             elif res_type == "Condition":
                 onset = res.get("onsetDateTime") or res.get("recordedDate")
                 if onset:
-                    code_text = res.get("code", {}).get("text", "Condition")
+                    code_text = concept_name(res.get("code"), "Condition")
                     status_text = res.get("clinicalStatus", {}).get("coding", [{}])[0].get("code", "active")
                     events.append(TimelineEvent(
                         resource_type="Condition",
@@ -144,7 +146,7 @@ class LongitudinalEngine:
             elif res_type == "Observation":
                 eff = res.get("effectiveDateTime") or res.get("issued")
                 if eff:
-                    code_text = res.get("code", {}).get("text", "Observation")
+                    code_text = concept_name(res.get("code"), "Observation")
                     val_str = None
                     if res.get("valueQuantity"):
                         vq = res["valueQuantity"]
@@ -169,7 +171,7 @@ class LongitudinalEngine:
             elif res_type == "Procedure":
                 perf = res.get("performedDateTime") or (res.get("performedPeriod") or {}).get("start")
                 if perf:
-                    proc_text = res.get("code", {}).get("text", "Procedure")
+                    proc_text = concept_name(res.get("code"), "Procedure")
                     outcome = (res.get("outcome") or {}).get("text")
                     events.append(TimelineEvent(
                         resource_type="Procedure",
@@ -185,7 +187,7 @@ class LongitudinalEngine:
             elif res_type == "DiagnosticReport":
                 eff = res.get("effectiveDateTime") or res.get("issued")
                 if eff:
-                    rep_text = res.get("code", {}).get("text", "Diagnostic Report")
+                    rep_text = concept_name(res.get("code"), "Diagnostic Report")
                     conc = res.get("conclusion")
                     events.append(TimelineEvent(
                         resource_type="DiagnosticReport",
@@ -201,7 +203,7 @@ class LongitudinalEngine:
             elif res_type == "MedicationRequest":
                 auth = res.get("authoredOn")
                 if auth:
-                    med_text = (res.get("medicationCodeableConcept") or {}).get("text", "Medication")
+                    med_text = concept_name(res.get("medicationCodeableConcept"), "Medication")
                     sig = (res.get("dosageInstruction") or [{}])[0].get("text", "")
                     events.append(TimelineEvent(
                         resource_type="MedicationRequest",
@@ -244,7 +246,7 @@ class LongitudinalEngine:
                 continue
 
             code_info = res.get("code", {})
-            test_name = code_info.get("text")
+            test_name = concept_name(code_info, "")
             loinc = None
             for c in code_info.get("coding", []):
                 if c.get("system") == "http://loinc.org":
