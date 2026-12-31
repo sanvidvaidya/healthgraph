@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, ChevronDown, Pause, Play } from 'lucide-react';
 import { api } from '../api';
+import { drawPulse } from '../pulse';
 // Eleanor's real values, so the story can start before the engine has loaded.
 // tests/test_screens_match_engine.py checks every one of them against the engine.
 import story from '../story.json';
@@ -15,7 +16,7 @@ const TARGETS = [0, 0.27, 0.56, 0.82, 1];
 
 const PLATES = [
   { label: 'Patient', id: story.patientId, title: `${story.name}, born ${story.birthYear}`, note: 'Type 2 diabetes, high blood pressure, kidney disease', open: ['Patient', 'PAT-VANCE-01'] },
-  { label: 'Gene result', id: story.gene, title: `${story.gene} ${story.diplotype}: poor metabolizer`, note: 'Her body barely switches some medicines on', colour: '#B00F1C', tab: 'pgx' },
+  { label: 'Gene result', id: story.gene, title: `${story.gene} ${story.diplotype}: poor metabolizer`, note: 'Her body barely switches some medicines on', tab: 'pgx' },
   { label: 'Kidney test', id: 'eGFR', title: `Kidney function ${story.egfr}`, note: 'Below 60, so some doses need care', open: ['Observation', 'OBS-VANCE-EGFR-4'] },
   { label: 'Medicines she takes', id: `${story.medicines.length} active`, title: story.medicines.join(', '), note: 'For her diabetes, blood pressure and kidneys', open: ['MedicationRequest', 'MED-VANCE-METFORMIN'] },
   { label: 'New order', id: 'Not signed yet', title: 'Clopidogrel, a blood thinner', note: 'It only works once the body switches it on', tab: 'pgx' },
@@ -42,8 +43,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
   const fractureBeamRef = useRef(null);
   const stopLineRef = useRef(null);
   const stopTagRef = useRef(null);
-  const warmRef = useRef(null);
-  const floodRef = useRef(null);
+  const pulseRef = useRef(null);
   const progressBarRef = useRef(null);
 
   const lenisRef = useRef(null);
@@ -94,6 +94,13 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
       quickRotY.current = gsap.quickTo(scene3DRef.current, 'rotationY', { duration: 0.4, ease: 'power2.out' });
     }
 
+    // The heartbeat: it appears once the opening logo has landed, then only scrolling moves it.
+    const pulse = { t: 0, drawn: still ? 1 : 0 };
+    const paint = () => pulseRef.current && drawPulse(pulseRef.current, pulse.t, pulse.drawn, still);
+    const appear = gsap.to(pulse, { drawn: 1, duration: still ? 0 : 1.4, delay: document.querySelector('.intro') ? 2.1 : 0.2, ease: 'power2.inOut', onUpdate: paint });
+    window.addEventListener('resize', paint);
+    paint();
+
     const mm = gsap.matchMedia(scrollTrackRef);
 
     mm.add({
@@ -102,22 +109,8 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
     }, (context) => {
       const { isMobile } = context.conditions;
 
-      // Runs with the smoothed timeline, not the raw scroll, so text and background change together.
-      const paint = () => {
-        const viewEl = pinnedViewportRef.current;
-        if (!viewEl) return; // GSAP rewinds once more after the page has gone
-        const t = tl.time();
-        viewEl.dataset.tone = t < 4.2 || t > 9.3 ? 'dark' : t < 7.2 ? 'light' : 'red';
-        if (floodRef.current && t > 6.8 && t < 8.2) {
-          // The red starts wherever her gene result is on screen right now.
-          const view = viewEl.getBoundingClientRect();
-          const gene = plate2Ref.current.getBoundingClientRect();
-          floodRef.current.style.setProperty('--x', `${gene.left + gene.width / 2 - view.left}px`);
-          floodRef.current.style.setProperty('--y', `${gene.top + gene.height / 2 - view.top}px`);
-        }
-      };
       const tl = gsap.timeline({
-        onUpdate: paint,
+        onUpdate: () => { pulse.t = tl.time(); paint(); },
         scrollTrigger: {
           trigger: scrollTrackRef.current,
           start: 'top top',
@@ -199,12 +192,6 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
 
       tl.to(ch3Ref.current, { opacity: 0, x: isMobile ? 0 : 40, y: isMobile ? -15 : 0, duration: 0.6, ease: 'power2.in' }, 6.3);
 
-      // The colour tells the story too: cold while in pieces, warm once joined, red when caught, calm at the end.
-      tl.fromTo(warmRef.current, { opacity: 0 }, { opacity: 1, duration: 0.7, ease: 'none' }, 3.9);
-      tl.fromTo(floodRef.current, { '--r': '0vmax' }, { '--r': '150vmax', duration: 0.8, ease: 'none' }, 6.9);
-      tl.set(warmRef.current, { opacity: 0 }, 8.2);
-      tl.to(floodRef.current, { opacity: 0, duration: 0.7, ease: 'none' }, 8.95);
-
       // 4. Chapter 4 (6.6 -> 8.6): Silent Fracture
       tl.to(scene3DRef.current, { 
         x: sceneShiftX, 
@@ -218,16 +205,16 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
       }, 6.5);
       tl.fromTo(ch4Ref.current, 
         { opacity: 0, x: isMobile ? 0 : -50, y: isMobile ? 15 : 0 }, 
-        { opacity: 1, x: 0, y: 0, duration: 0.7, ease: 'power2.out' }, 
-        7.35
+        { opacity: 1, x: 0, y: 0, duration: 0.8, ease: 'power2.out' }, 
+        7.2
       );
       // The gene result reaches the order, and the order stops.
-      tl.fromTo(fractureBeamRef.current, { opacity: 0 }, { opacity: 1, duration: 0.1 }, 7.4);
-      tl.fromTo(stopLineRef.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: 'none' }, 7.4);
+      tl.fromTo(fractureBeamRef.current, { opacity: 0 }, { opacity: 1, duration: 0.1 }, 7.2);
+      tl.fromTo(stopLineRef.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: 'none' }, 7.2);
       tl.to(laserConduitsRef.current, { opacity: 0.15, duration: 0.4 }, 7.2);
-      tl.to([plate2Ref.current, plate5Ref.current], { borderColor: '#5C0A12', duration: 0.3 }, 7.5);
-      tl.to(plate5Ref.current, { backgroundColor: '#FFE1DD', duration: 0.3 }, 7.8);
-      tl.fromTo(stopTagRef.current, { opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'power3.out' }, 7.9);
+      tl.to([plate2Ref.current, plate5Ref.current], { borderColor: '#F87171', duration: 0.3 }, 7.5);
+      tl.to(plate5Ref.current, { backgroundColor: 'rgba(69, 20, 28, 0.96)', duration: 0.3 }, 7.7);
+      tl.fromTo(stopTagRef.current, { opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'power3.out' }, 7.75);
 
       tl.to(ch4Ref.current, { opacity: 0, x: isMobile ? 0 : -40, y: isMobile ? -15 : 0, duration: 0.6, ease: 'power2.in' }, 8.9);
 
@@ -249,6 +236,8 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
       gsap.ticker.remove(tickerFn);
       lenis.destroy();
       mm.revert();
+      appear.kill();
+      window.removeEventListener('resize', paint);
     };
   }, [studioMode]);
 
@@ -297,13 +286,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
       className="story-track"
       style={{ height: exploring ? '100vh' : '5200px' }}
     >
-      <div ref={pinnedViewportRef} className="story-view" data-tone="dark">
-        {!exploring && (
-          <>
-            <div ref={warmRef} className="story-wash story-warm" aria-hidden />
-            <div ref={floodRef} className="story-wash story-flood" aria-hidden />
-          </>
-        )}
+      <div ref={pinnedViewportRef} className="story-view">
         <div className="story-modes">
           <button onClick={() => setStudioMode('story')} data-on={!exploring}>Story</button>
           <button onClick={() => { window.scrollTo(0, 0); setStudioMode('sandbox'); }} data-on={exploring}>Explore the record</button>
@@ -325,6 +308,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
 
         {!exploring && (
           <>
+            <canvas ref={pulseRef} className="story-pulse" aria-hidden />
             <div ref={ch1Ref} className="gpu-accel story-hero" style={{ pointerEvents: activeChapter === 0 ? 'auto' : 'none' }}>
               <h1>Catch the prescription that would have harmed the patient</h1>
               <p>HealthGraph reads a patient's records and checks new orders against their genes and their kidney results.</p>
@@ -398,15 +382,15 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
         >
           <div ref={laserConduitsRef} className="gpu-accel story-lines" style={{ opacity: 0 }}>
             <svg aria-hidden="true">
-              <path d="M 70 160 C 32 145, 42 75, 85 60" className="flowing-conduit" stroke="#14213D" />
-              <path d="M 100 260 C 15 240, 20 75, 85 60" className="flowing-conduit" stroke="#14213D" />
-              <path d="M 130 360 C 0 330, -5 80, 85 60" className="flowing-conduit" stroke="#14213D" />
-              <path d="M 555 460 C 660 420, 640 90, 525 60" className="flowing-conduit" stroke="#14213D" />
+              <path d="M 70 160 C 32 145, 42 75, 85 60" className="flowing-conduit" stroke="#86F2DE" />
+              <path d="M 100 260 C 15 240, 20 75, 85 60" className="flowing-conduit" stroke="#86F2DE" />
+              <path d="M 130 360 C 0 330, -5 80, 85 60" className="flowing-conduit" stroke="#86F2DE" />
+              <path d="M 555 460 C 660 420, 640 90, 525 60" className="flowing-conduit" stroke="#86F2DE" />
             </svg>
           </div>
           <div ref={fractureBeamRef} className="gpu-accel story-lines" style={{ opacity: 0, zIndex: 26 }}>
             <svg aria-hidden="true">
-              <path ref={stopLineRef} pathLength="1" d="M 510 160 C 640 185, 660 420, 555 460" stroke="#FFFFFF" strokeDasharray="1" style={{ strokeWidth: 4 }} />
+              <path ref={stopLineRef} pathLength="1" d="M 510 160 C 640 185, 660 420, 555 460" stroke="#F87171" strokeDasharray="1" style={{ strokeWidth: 4 }} />
             </svg>
           </div>
 
@@ -424,7 +408,7 @@ export default function HomeNarrative({ setCurrentTab, setSelectedPatientId, onS
                   cursor: exploring ? 'pointer' : 'default',
                 }}
               >
-                <span className="story-plate-top"><span style={{ color: p.colour }}>{p.label}</span><span>{p.id}</span></span>
+                <span className="story-plate-top"><span>{p.label}</span><span>{p.id}</span></span>
                 <span className="story-plate-title">{p.title}</span>
                 <span className="story-plate-note">{p.note}</span>
                 {i === 4 && !exploring && <span ref={stopTagRef} className="story-stop" style={{ opacity: 0 }}>Stopped</span>}
