@@ -4,7 +4,8 @@ Allows developers and healthtech teams to stress-test their FHIR pipelines
 by simulating real-world dirty data patterns.
 """
 
-from typing import Dict, Any
+from datetime import datetime
+from typing import Dict, Any, List, Optional
 
 
 CHAOS_SCENARIOS = {
@@ -18,19 +19,20 @@ CHAOS_SCENARIOS = {
             "identifier": [{"system": "http://hospital-b.org/mrn", "value": "MRN-DIFF-9812"}],
             "name": [{"use": "official", "family": "Eleanor", "given": ["Vance"]}],
             "gender": "female",
-            "birthDate": "1968-04-12"
+            "birthDate": "1958-04-12"
         },
         "impact": "Causes duplicate chart creation in downstream EHR if deterministic MPI matching is strict."
     },
     "TEMPORAL_INVERSION": {
         "id": "TEMPORAL_INVERSION",
         "name": "Retroactive Temporal Inversion",
-        "description": "Observation effective date precedes parent encounter start date by 30 days.",
+        "description": "Observation effective date precedes the start of the encounter it references.",
         "sample": {
             "resourceType": "Observation",
             "id": "OBS-CHAOS-TEMPORAL",
             "status": "final",
             "code": {"coding": [{"system": "http://loinc.org", "code": "1558-6", "display": "Fasting Glucose"}]},
+            "subject": {"reference": "Patient/PAT-VANCE-01"},
             "effectiveDateTime": "2023-01-15T08:00:00Z",
             "encounter": {"reference": "Encounter/ENC-VANCE-2023-03"},
             "valueQuantity": {"value": 138, "unit": "mg/dL"}
@@ -46,7 +48,8 @@ CHAOS_SCENARIOS = {
             "id": "MED-CHAOS-DANGLING",
             "status": "active",
             "intent": "order",
-            "medicationCodeableConcept": {"coding": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "860975", "display": "Metformin HCl 1000mg"}]},
+            "medicationCodeableConcept": {"coding": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "861004", "display": "metformin hydrochloride 1000 MG Oral Tablet"}]},
+            "subject": {"reference": "Patient/PAT-VANCE-01"},
             "requester": {"reference": "Practitioner/PRAC-CHAOS-UNKNOWN"}
         },
         "impact": "Direct claim denial and prior-authorization rejection under CMS-0057-F."
@@ -60,6 +63,8 @@ CHAOS_SCENARIOS = {
             "id": "OBS-CHAOS-UNIT",
             "status": "final",
             "code": {"coding": [{"system": "http://loinc.org", "code": "1558-6", "display": "Glucose"}]},
+            "subject": {"reference": "Patient/PAT-VANCE-01"},
+            "effectiveDateTime": "2023-03-14T08:00:00Z",
             "valueQuantity": {"value": 7.8, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L"}
         },
         "impact": "If downstream system naively checks threshold > 100, hypoglycemia false-alarm or missed diabetes diagnosis occurs."
@@ -69,3 +74,160 @@ CHAOS_SCENARIOS = {
 
 def get_chaos_scenarios() -> Dict[str, Any]:
     return CHAOS_SCENARIOS
+
+
+# Context checks: the validator sees one resource alone, so these also get the repository.
+
+# Mass/volume LOINC codes and their molar twins (checked against tx.fhir.org).
+LOINC_UNIT_PROPERTY = {
+    "1558-6": {"property": "Mass/volume", "units": {"mg/dL"}, "molarCode": "14771-0"},
+    "2345-7": {"property": "Mass/volume", "units": {"mg/dL"}, "molarCode": "14749-6"},
+}
+MOLAR_UNITS = {"mmol/L", "umol/L"}
+# Glucose: 1 mmol/L = 18.016 mg/dL (molar mass 180.16 g/mol).
+GLUCOSE_MG_PER_MMOL = 18.016
+
+REFERENCE_FIELDS = ("subject", "encounter", "requester", "performer", "recorder", "asserter")
+
+
+def _parse_dt(value: Optional[str]) -> Optional[datetime]:
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _name_tokens(patient: Dict[str, Any]):
+    name = (patient.get("name") or [{}])[0]
+    family = (name.get("family") or "").strip().lower()
+    given = [g.strip().lower() for g in name.get("given") or [] if g]
+    return family, given
+
+
+def _check_mpi(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A new Patient whose names are another patient's names, swapped."""
+    findings = []
+    family, given = _name_tokens(resource)
+    if not family or not given:
+        return findings
+    own_systems = {i.get("system") for i in resource.get("identifier") or []}
+    for key, other in store.items():
+        if other.get("resourceType") != "Patient" or other.get("id") == resource.get("id"):
+            continue
+        o_family, o_given = _name_tokens(other)
+        swapped = family in o_given and o_family in given
+        if not swapped:
+            continue
+        same_dob = bool(resource.get("birthDate")) and resource.get("birthDate") == other.get("birthDate")
+        same_gender = resource.get("gender") == other.get("gender")
+        if not (same_dob and same_gender):
+            continue
+        other_systems = {i.get("system") for i in other.get("identifier") or []}
+        findings.append({
+            "scenario": "MPI_MISMATCH",
+            "check": "Probable duplicate patient",
+            "severity": "ERROR",
+            "message": (
+                f"Same birth date ({resource.get('birthDate')}) and gender as {key}, with the given and family "
+                f"names swapped, under a different identifier system. Strict matching on name and MRN "
+                f"would create a second chart."
+            ),
+            "evidence": {
+                "matchedPatient": key,
+                "birthDate": resource.get("birthDate"),
+                "identifierSystems": sorted(s for s in own_systems if s),
+                "matchedIdentifierSystems": sorted(s for s in other_systems if s),
+            },
+        })
+    return findings
+
+
+def _check_temporal(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """An observation dated before the encounter it points to began."""
+    ref = (resource.get("encounter") or {}).get("reference")
+    effective = _parse_dt(resource.get("effectiveDateTime"))
+    if not ref or not effective:
+        return []
+    encounter = store.get(ref)
+    if not encounter:
+        return []
+    start = _parse_dt((encounter.get("period") or {}).get("start"))
+    if not start or effective >= start:
+        return []
+    days = (start - effective).days
+    return [{
+        "scenario": "TEMPORAL_INVERSION",
+        "check": "Effective date against encounter period",
+        "severity": "ERROR",
+        "message": (
+            f"effectiveDateTime {resource.get('effectiveDateTime')} is {days} day(s) before {ref} started "
+            f"({(encounter.get('period') or {}).get('start')})."
+        ),
+        "evidence": {"encounter": ref, "encounterStart": (encounter.get("period") or {}).get("start"),
+                     "effectiveDateTime": resource.get("effectiveDateTime"), "daysBefore": days},
+    }]
+
+
+def _check_references(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """References the repository cannot resolve."""
+    findings = []
+    for field in REFERENCE_FIELDS:
+        value = resource.get(field)
+        for item in value if isinstance(value, list) else [value]:
+            ref = (item or {}).get("reference") if isinstance(item, dict) else None
+            if not ref or ref.startswith("#") or "/" not in ref:
+                continue
+            if ref in store:
+                continue
+            findings.append({
+                "scenario": "DANGLING_PROVENANCE" if ref.startswith("Practitioner/") else "DANGLING_REFERENCE",
+                "check": "Reference resolution",
+                "severity": "ERROR",
+                "message": f"{field}.reference points to {ref}, which is not in the repository.",
+                "evidence": {"path": field, "targetKey": ref},
+            })
+    return findings
+
+
+def _check_units(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A molar unit on a LOINC code whose property is mass per volume."""
+    if resource.get("resourceType") != "Observation":
+        return []
+    qty = resource.get("valueQuantity") or {}
+    unit = qty.get("code") or qty.get("unit")
+    for coding in (resource.get("code") or {}).get("coding") or []:
+        if coding.get("system") != "http://loinc.org":
+            continue
+        rule = LOINC_UNIT_PROPERTY.get(coding.get("code"))
+        if not rule or not unit or unit in rule["units"] or unit not in MOLAR_UNITS:
+            continue
+        value = qty.get("value")
+        converted = round(value * GLUCOSE_MG_PER_MMOL, 1) if isinstance(value, (int, float)) and unit == "mmol/L" else None
+        msg = (f"LOINC {coding.get('code')} is a {rule['property']} code ({', '.join(sorted(rule['units']))}), "
+               f"but the value is in {unit}. A molar result belongs under LOINC {rule['molarCode']}.")
+        if converted is not None:
+            msg += f" {value} {unit} is {converted} mg/dL."
+        return [{
+            "scenario": "UNIT_MISMATCH",
+            "check": "Unit against LOINC property",
+            "severity": "ERROR",
+            "message": msg,
+            "evidence": {"loinc": coding.get("code"), "expectedUnits": sorted(rule["units"]),
+                         "reportedUnit": unit, "reportedValue": value, "convertedMgPerDl": converted},
+        }]
+    return []
+
+
+CONTEXT_CHECKS = (_check_mpi, _check_temporal, _check_references, _check_units)
+
+
+def check_against_repository(resource: Dict[str, Any], store: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Run every context check on one resource, with the repository it would join."""
+    if not isinstance(resource, dict):
+        return []
+    findings: List[Dict[str, Any]] = []
+    for check in CONTEXT_CHECKS:
+        findings.extend(check(resource, store))
+    return findings

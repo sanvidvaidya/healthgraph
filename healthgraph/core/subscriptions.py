@@ -438,7 +438,7 @@ class SubscriptionEngine:
                 "intent": "order",
                 "medicationCodeableConcept": {
                     "coding": [
-                        {"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "860975", "display": "Metformin hydrochloride 1000 MG Oral Tablet"}
+                        {"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "861004", "display": "metformin hydrochloride 1000 MG Oral Tablet"}
                     ],
                     "text": "Metformin hydrochloride 1000 MG Oral Tablet"
                 },

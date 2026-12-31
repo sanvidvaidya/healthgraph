@@ -35,7 +35,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'chart' | 'json'
   const [patientCards, setPatientCards] = useState([]);
   const [orderCards, setOrderCards] = useState([]);
-  const [selectedOrders, setSelectedOrders] = useState(['Empagliflozin 10mg PO Daily']);
+  const [selectedOrders, setSelectedOrders] = useState(['Empagliflozin 10mg PO Daily (Jardiance)']);
   const [signedState, setSignedState] = useState(false);
   // The engine's answer to the last signing attempt. The screen used to throw
   // it away and turn green even when a card said the order must not be signed.
@@ -179,7 +179,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
               </span>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Simulates native clinician workflow inside Epic Hyperspace / Cerner Millennium with real-time pre-flight decision cards.
+              Simulates a clinician&rsquo;s ordering workflow with pre-flight decision cards. Not connected to any real EHR.
             </p>
           </div>
         </div>
@@ -201,7 +201,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 transition: 'all 0.15s ease'
               }}
             >
-              Epic Hyperspace
+              Violet theme
             </button>
             <button
               onClick={() => setEhrTheme('cerner')}
@@ -217,7 +217,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 transition: 'all 0.15s ease'
               }}
             >
-              Cerner Millennium
+              Blue theme
             </button>
           </div>
 
@@ -275,7 +275,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 fontFamily: 'var(--font-mono)',
                 color: isEpic ? '#E879F9' : '#38BDF8'
               }}>
-                {isEpic ? 'EPIC HYPERSPACE // PRODUCTION' : 'ORACLE CERNER MILLENNIUM // CLINICAL'}
+                SIMULATED EHR // TEST PATIENTS ONLY
               </span>
               <span style={{ fontSize: '12px', opacity: 0.7 }}>• Session: DR-REED-9041</span>
             </div>

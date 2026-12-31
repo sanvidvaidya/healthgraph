@@ -68,7 +68,7 @@ class HealthGraphService:
         self.validator = FHIRValidator()
         self.graph_engine = GraphEngine(self.resolver)
         self.longitudinal_engine = LongitudinalEngine(self.store)
-        self.auditor = QualityAuditor(self.store, self.resolver, self.validator)
+        self.auditor = QualityAuditor(self.store, self.resolver, self.validator, self.bundle.get("entry", []))
         self.provenance_engine = ProvenanceEngine(self.store)
         self.transfer_analyzer = TransferReadinessAnalyzer(self.store, self.resolver._forward_links)
         # Built before the engines that use it, so every screen shares one.
@@ -95,7 +95,7 @@ class HealthGraphService:
         self.resolver.set_store(self.store)
         self.graph_engine = GraphEngine(self.resolver)
         self.longitudinal_engine = LongitudinalEngine(self.store)
-        self.auditor = QualityAuditor(self.store, self.resolver, self.validator)
+        self.auditor = QualityAuditor(self.store, self.resolver, self.validator, self.bundle.get("entry", []))
         self.provenance_engine = ProvenanceEngine(self.store)
         self.transfer_analyzer = TransferReadinessAnalyzer(self.store, self.resolver._forward_links)
         self.cds_hooks = CDSHooksEngine(self.repo, self.store, pgx_engine=self.pgx_engine)
@@ -459,6 +459,23 @@ class HealthGraphService:
         """GET /api/chaos/scenarios - Returns catalog of real-world healthcare chaos scenarios."""
         from healthgraph.core.chaos import get_chaos_scenarios
         return JSONResponse(get_chaos_scenarios())
+
+    async def api_post_chaos_check(self, request: Request) -> JSONResponse:
+        """POST /api/chaos/check - Validate one resource, then check it against the repository.
+
+        The validator sees the resource alone; the context checks also see the
+        records it would join, which is what a duplicate patient, a date that
+        contradicts its encounter, a missing prescriber or a wrong unit needs.
+        """
+        body, err = await self._read_capped_json(request)
+        if err:
+            return err
+        from healthgraph.core.chaos import check_against_repository
+        report = self.validator.validate_resource(body)
+        return JSONResponse({
+            "validator": report.to_dict(),
+            "contextFindings": check_against_repository(body, self.store),
+        })
 
     async def api_get_trials_screen(self, request: Request) -> JSONResponse:
         """GET /api/trials/screen - Screens cohort against clinical trial protocols."""

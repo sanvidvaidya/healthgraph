@@ -59,10 +59,18 @@ class QualityFinding:
 class QualityAuditor:
     """Audits FHIR data stores across multidimensional quality metrics."""
 
-    def __init__(self, resource_store: Dict[str, Dict[str, Any]], resolver: ReferenceResolver, validator: FHIRValidator):
+    def __init__(
+        self,
+        resource_store: Dict[str, Dict[str, Any]],
+        resolver: ReferenceResolver,
+        validator: FHIRValidator,
+        bundle_entries: Optional[List[Dict[str, Any]]] = None,
+    ):
         self.store = resource_store
         self.resolver = resolver
         self.validator = validator
+        # The store is keyed by "Type/id", so only the raw entries still show a duplicated id.
+        self.bundle_entries = bundle_entries or []
 
     def run_audit(self) -> Dict[str, Any]:
         """Runs the multidimensional audit and computes explicit measurable indicators."""
@@ -246,7 +254,7 @@ class QualityAuditor:
         return clashes
 
     def _check_duplicate_identifiers(self, findings: List[QualityFinding]) -> List[str]:
-        collisions = []
+        collisions = self._check_duplicate_resource_ids(findings)
         ident_map = defaultdict(list)
         for key, res in self.store.items():
             for ident in res.get("identifier", []):
@@ -269,6 +277,44 @@ class QualityAuditor:
                     remediation="Resolve identifier clash by ensuring namespace partitioning or assigning distinct UUIDs.",
                     raw_evidence={"system": sys, "value": val, "clashingResources": keys}
                 ))
+        return collisions
+
+    def _check_duplicate_resource_ids(self, findings: List[QualityFinding]) -> List[str]:
+        """The same resourceType/id delivered more than once in the bundle."""
+        copies: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for entry in self.bundle_entries:
+            res = (entry or {}).get("resource") or {}
+            if res.get("resourceType") and res.get("id"):
+                copies[f"{res['resourceType']}/{res['id']}"].append(res)
+
+        collisions = []
+        for key, versions in copies.items():
+            if len(versions) < 2:
+                continue
+            conflicting = any(v != versions[0] for v in versions[1:])
+            differing = sorted({
+                field
+                for v in versions[1:]
+                for field in set(v) | set(versions[0])
+                if v.get(field) != versions[0].get(field)
+            })
+            collisions.append(key)
+            r_type, r_id = key.split("/", 1)
+            findings.append(QualityFinding(
+                dimension="Identity Uniqueness",
+                severity="ERROR",
+                resource_key=key,
+                resource_type=r_type,
+                resource_id=r_id,
+                summary=(
+                    f"Resource id '{key}' appears {len(versions)} times in the bundle"
+                    + (f" with conflicting content ({', '.join(differing)})." if conflicting else " with identical content.")
+                    + " The repository keeps only the last copy."
+                ),
+                clinical_impact="One copy silently overwrites the other; which value a clinician sees depends on load order.",
+                remediation="Give each copy its own id, or reconcile them into one resource before loading.",
+                raw_evidence={"copies": len(versions), "conflicting": conflicting, "differingFields": differing},
+            ))
         return collisions
 
     def _audit_structural_and_completeness(self, findings: List[QualityFinding]) -> Tuple[int, int]:

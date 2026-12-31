@@ -34,7 +34,7 @@ const PRESETS = {
     label: "HL7 v2 ADT^A08 (Patient Demographics & Encounter)",
     format: "hl7v2",
     code: `MSH|^~\\&|EPIC|HOSPITAL|HEALTHGRAPH|CENTRAL|20240412103000||ADT^A08|MSG001|P|2.5.1
-PID|1||MRN1002384^^^HOSPITAL||VANCE^HAROLD||19660412|M|||123 PINE ST^^SPRINGFIELD^MA^01103
+PID|1||MRN1002384^^^HOSPITAL||HALE^JONAS||19660412|M|||123 PINE ST^^SPRINGFIELD^MA^01103
 PV1|1|O|||||12345^REED^EVELYN
 DG1|1||E11.9^Type 2 diabetes mellitus without complications^I10
 OBX|1|NM|4548-4^Hemoglobin A1c^LN||7.0|%|4.0-5.6|H|||F
@@ -44,7 +44,7 @@ ZPV|1|VIP-PATIENT-FLAG|ROOM-SUITE-402`
     label: "HL7 v2 ORU^R01 (Serial Diagnostic Lab Results)",
     format: "hl7v2",
     code: `MSH|^~\\&|ROCHE_COBAS|METRO_LAB|HEALTHGRAPH|CENTRAL|20240412111500||ORU^R01|MSG002|P|2.5.1
-PID|1||MRN1002384^^^HOSPITAL||VANCE^HAROLD||19660412|M
+PID|1||MRN1002384^^^HOSPITAL||HALE^JONAS||19660412|M
 OBR|1||LAB20240412-01|24323-8^Comprehensive Metabolic Panel^LN
 OBX|1|NM|4548-4^Hemoglobin A1c^LN||7.0|%|4.0-5.6|H|||F
 OBX|2|NM|33914-3^eGFR (CKD-EPI 2021)^LN||48|mL/min|>60|L|||F
@@ -55,7 +55,7 @@ NTE|1|L|Patient advised to maintain hydration prior to repeat renal panel.`
     label: "HL7 v2 RDE^O11 (Pharmacy Dispense Order)",
     format: "hl7v2",
     code: `MSH|^~\\&|PHARMACY_SYS|DISPENSE|HEALTHGRAPH|CENTRAL|20240412120000||RDE^O11|MSG003|P|2.5.1
-PID|1||MRN1002384^^^HOSPITAL||VANCE^HAROLD||19660412|M
+PID|1||MRN1002384^^^HOSPITAL||HALE^JONAS||19660412|M
 ORC|NW|ORD2024-991|||||1^BID^20240412^^^R
 RXO|6809^Metformin HCl 1000 MG Oral Tablet^RxNorm|1000|mg||TAB||Oral
 DG1|1||E11.9^Type 2 diabetes mellitus^I10`
@@ -201,7 +201,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
         targetType = 'Condition';
       } else if (segName === 'OBX') {
         title = 'Observation / Result';
-        detail = `${parts[3]?.split('^')[1] || 'Biomarker'}: ${parts[5]} ${parts[6] || ''} (LOINC: ${parts[3]?.split('^')[0]})`;
+        detail = `${parts[3]?.split('^')[1] || 'Unnamed result'}: ${parts[5]} ${parts[6] || ''} (LOINC: ${parts[3]?.split('^')[0]})`;
         targetType = 'Observation';
       } else if (segName === 'OBR') {
         title = 'Observation Request';
@@ -228,7 +228,8 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
   }, [rawInput, format]);
 
   const audit = convertedResult?.audit;
-  const fidelityScore = audit?.semanticFidelityScore ?? 92;
+  const fidelityScore = audit?.semanticFidelityScore;
+  const fidelityText = fidelityScore == null ? 'Not scored' : `${fidelityScore}%`;
 
   // Filtered audit items
   const filteredAuditList = React.useMemo(() => {
@@ -529,7 +530,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 TRANSMUTE
               </span>
               <span style={{ fontSize: '9px', color: 'var(--ink-muted)' }}>
-                {fidelityScore}% Fidelity
+                {fidelityText} Fidelity
               </span>
             </div>
           </div>
@@ -603,7 +604,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                   bodyDetails = (
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                        {res.class?.display || 'Ambulatory Clinical Encounter'}
+                        {res.class?.display || res.class?.code || 'Class not recorded'}
                       </div>
                       <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
                         Status: {res.status} • Subject: {res.subject?.reference}
@@ -615,10 +616,10 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                   bodyDetails = (
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                        {res.code?.text || res.code?.coding?.[0]?.display || 'Clinical Condition'}
+                        {res.code?.text || res.code?.coding?.[0]?.display || 'No display text'}
                       </div>
                       <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-                        Code: {res.code?.coding?.[0]?.code} • ClinicalStatus: {res.clinicalStatus?.coding?.[0]?.code || 'active'}
+                        Code: {res.code?.coding?.[0]?.code} • ClinicalStatus: {res.clinicalStatus?.coding?.[0]?.code || 'not recorded'}
                       </div>
                     </div>
                   );
@@ -630,7 +631,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                          {res.code?.text || res.code?.coding?.[0]?.display || 'Biomarker'}
+                          {res.code?.text || res.code?.coding?.[0]?.display || 'No display text'}
                         </span>
                         <span style={{ fontSize: '14px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#0284C7' }}>
                           {val} {unit}
@@ -871,7 +872,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
               boxShadow: fidelityScore >= 85 ? '0 0 16px rgba(16, 185, 129, 0.2)' : 'none'
             }}>
               <span style={{ fontSize: '18px', fontWeight: 800, color: fidelityScore >= 85 ? '#059669' : '#D97706', fontFamily: 'var(--font-mono)' }}>
-                {fidelityScore}%
+                {fidelityText}
               </span>
               <span style={{ fontSize: '9px', fontWeight: 700, color: 'var(--ink-muted)' }}>FIDELITY</span>
             </div>

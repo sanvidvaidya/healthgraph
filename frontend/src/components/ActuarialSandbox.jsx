@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 
-export default function ActuarialSandbox({ onSelectResource, setCurrentTab }) {
+export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setSelectedPatientId }) {
   const [contractType, setContractType] = useState('mssp_enhanced');
   const [attributedLives, setAttributedLives] = useState(10000);
   const [benchmarkPmpm, setBenchmarkPmpm] = useState(850.0);
@@ -55,7 +55,7 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab }) {
   const fin = simulation?.financials;
 
   const formatCurrency = (val) => {
-    if (!val && val !== 0) return '$0';
+    if (val == null) return 'Not returned';
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
   };
 
@@ -374,8 +374,12 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab }) {
           </div>
 
           <p style={{ fontSize: '12px', color: 'var(--ink-secondary)', margin: 0 }}>
-            Prioritized by un-recaptured chronic HCC conditions and active HEDIS Star measure quality gaps.
+            Patients with an open HEDIS gap or a chronic HCC condition not documented this year.
+            {simulation?.rosterNote && ` ${simulation.rosterNote}`}
           </p>
+          {simulation && !simulation.highOpportunityPatients?.length && (
+            <p style={{ fontSize: '12px', color: 'var(--ink-muted)', margin: 0 }}>No patient in the loaded bundle has an open gap.</p>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {simulation?.highOpportunityPatients?.map(patient => (
@@ -409,7 +413,7 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab }) {
                     </div>
                     <div>
                       <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                        {patient.name} ({patient.age}y)
+                        {patient.name} (born {patient.birthDate})
                       </div>
                       <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                         {patient.patientId}
@@ -417,14 +421,6 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab }) {
                     </div>
                   </div>
 
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>
-                      {patient.capitationValue}
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--ink-muted)' }}>
-                      {patient.rafLiftOpportunity}
-                    </div>
-                  </div>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
@@ -448,7 +444,10 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab }) {
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
                   <button
-                    onClick={() => setCurrentTab && setCurrentTab('dossier')}
+                    onClick={() => {
+                      setSelectedPatientId?.(patient.patientId);
+                      setCurrentTab?.('dossier');
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',

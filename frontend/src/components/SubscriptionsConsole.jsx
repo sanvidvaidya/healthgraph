@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { setRecordEdited } from '../editedRecord';
 import { 
   BellRing, 
   Radio, 
@@ -85,6 +86,8 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
     try {
       const res = await api.simulateSubscriptionEvent(targetPatient, selectedEvent);
       setLastSimulation(res);
+      // The event writes a resource into the shared records, so every screen must say so and offer the reset.
+      setRecordEdited(true);
       // Reload audit log
       const audit = await api.getSubscriptionAuditLog(15);
       setAuditLog(audit?.audit_entries || []);

@@ -234,7 +234,7 @@ export default function RelationshipGraph({ patientId, setPatientId, patients, o
             const edgeKey = `${e.source}->${e.target}`;
             const isConnected = activeConnectedEdgeIds.has(edgeKey);
             const isDimmed = selectedNodeId && !isConnected;
-            const isDanglingEdge = e.target.includes('PRAC-UNKNOWN') || !e.isResolved;
+            const isDanglingEdge = !e.isResolved;
 
             return (
               <g key={`${edgeKey}-${idx}`} opacity={isDimmed ? 0.15 : 1}>
@@ -276,7 +276,7 @@ export default function RelationshipGraph({ patientId, setPatientId, patients, o
               activeConnectedEdgeIds.has(`${n.id}->${selectedNodeId}`)
             );
             const isDimmed = selectedNodeId && !isSelected && !isConnected;
-            const isGhost = n.isDangling || n.id.includes('PRAC-UNKNOWN');
+            const isGhost = n.isDangling;
             const color = isGhost ? TYPE_COLORS.Ghost : (TYPE_COLORS[n.resourceType] || '#4B5563');
 
             return (
@@ -393,7 +393,7 @@ export default function RelationshipGraph({ patientId, setPatientId, patients, o
               border: '1px solid var(--border-hairline)'
             }}
           >
-            Global Cohort (65 Res)
+            Global Cohort
           </button>
         </div>
       </div>

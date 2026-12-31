@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { engineFetch } from '../engine/client.js';
+import React, { useState, useSyncExternalStore } from 'react';
+import { engineFetch, getEngineState, subscribeEngine } from '../engine/client.js';
 import { 
   Terminal, 
   Play, 
@@ -72,7 +72,7 @@ export default function ArchitectureAndApi() {
       stage: 'STAGE 4: DEREFERENCING',
       module: 'healthgraph.core.resolver',
       role: 'Maintains bidirectional graph indexing of forward pointers (subject -> Patient/1) and reverse references.',
-      invariants: 'Detects and flags unresolved foreign keys (e.g. Practitioner/PRAC-UNKNOWN-99) into verifiable audit findings.'
+      invariants: 'Detects and flags unresolved foreign keys (e.g. Practitioner/PRAC-99999) into verifiable audit findings.'
     },
     graph: {
       id: 'graph',
@@ -121,7 +121,10 @@ export default function ArchitectureAndApi() {
     }
   };
 
-  const curlCommand = `curl -X GET "http://127.0.0.1:8000${customEndpoint}" -H "Accept: application/fhir+json"`;
+  // Requests go to whichever engine answered: a server on this origin, or Python in a Web Worker.
+  const engineMode = useSyncExternalStore(subscribeEngine, () => getEngineState().mode);
+  const origin = engineMode === 'server' ? window.location.origin : 'http://127.0.0.1:8000';
+  const curlCommand = `curl -X GET "${origin}${customEndpoint}" -H "Accept: application/fhir+json"`;
 
   const handleCopyCurl = () => {
     navigator.clipboard.writeText(curlCommand);
@@ -175,7 +178,9 @@ export default function ArchitectureAndApi() {
           }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--emerald)' }} />
             <span style={{ color: 'var(--ink-muted)' }}>ENDPOINT:</span>
-            <strong style={{ color: 'var(--ink-primary)' }}>127.0.0.1:8000</strong>
+            <strong style={{ color: 'var(--ink-primary)' }}>
+              {engineMode === 'server' ? window.location.host : engineMode === 'browser' ? 'Python in this browser (Pyodide)' : 'Starting'}
+            </strong>
           </div>
         </div>
       </div>
@@ -309,7 +314,9 @@ export default function ArchitectureAndApi() {
               </h2>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-              Execute real HTTP requests against the active ASGI server instance.
+              {engineMode === 'server'
+                ? 'Sends real HTTP requests to the server on this origin.'
+                : 'Runs each request through the same route table, in Python in this browser. The curl line targets a local `python app.py`.'}
             </div>
           </div>
 

@@ -66,6 +66,7 @@ export const api = {
   getQualityAudit: () => get('/api/quality/audit'),
   getInteropPipeline: () => get('/api/interop/pipeline'),
   getChaosScenarios: () => get('/api/chaos/scenarios'),
+  checkChaos: (resource) => post('/api/chaos/check', resource),
   getTrialsScreen: () => get('/api/trials/screen'),
   getTerminology: () => get('/api/terminology'),
   search: (query) => get(`/api/search?q=${enc(query)}`),

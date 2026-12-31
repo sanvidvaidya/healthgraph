@@ -69,7 +69,7 @@ Because Hospital A did not map its internal lab mnemonic to standard LOINC `1558
 - **LOINC**: Laboratory tests, vital signs, and survey instruments (e.g. `4548-4` for HbA1c).
 - **SNOMED CT**: Comprehensive clinical terms, diseases, anatomical sites, and procedures (e.g. `44054006` for Type 2 Diabetes).
 - **ICD-10-CM**: Diagnostic and epidemiological classification for billing and mortality statistics (e.g. `E11.9`).
-- **RxNorm**: Standardized clinical drug formulations normalized across thousands of manufacturer NDCs (e.g. `860975` for Metformin ER 1000 mg).
+- **RxNorm**: Standardized clinical drug formulations normalized across thousands of manufacturer NDCs (e.g. `861004` for metformin hydrochloride 1000 MG Oral Tablet).
 
 ---
 

@@ -25,8 +25,8 @@ const MORPH_EXAMPLES = [
     fhirField: 'Observation.code',
     loincCode: '1558-6',
     loincDisplay: 'Fasting glucose [Mass/volume] in Serum or Plasma',
-    snomedCode: '44054006',
-    snomedDisplay: 'Type 2 diabetes mellitus (finding)',
+    snomedCode: '444127006',
+    snomedDisplay: 'Quantitative measurement of mass concentration of glucose in postcalorie fasting serum or plasma',
     unit: 'mg/dL (UCUM)',
     challenge: 'Local hospital string cannot be aggregated across regional health information exchanges without canonical LOINC mapping.'
   },
@@ -53,7 +53,7 @@ const MORPH_EXAMPLES = [
     loincDisplay: 'Managed under RxNorm authority',
     snomedCode: '372567009',
     snomedDisplay: 'Metformin (substance)',
-    unit: '500 mg oral tablet (RxNorm: 860975)',
+    unit: '500 mg oral tablet (RxNorm: 861007)',
     challenge: 'Formulary substitutions (extended release vs immediate release) alter bioavailability and renal dosing contraindications.'
   }
 ];
@@ -442,7 +442,7 @@ export default function TerminologyMap({ onSelectResource }) {
                 Standard Terminology Catalog
               </h2>
               <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                {filteredCatalog.length} ENTRY{filteredCatalog.length !== 1 ? 'IES' : ''}
+                {filteredCatalog.length} {filteredCatalog.length === 1 ? 'ENTRY' : 'ENTRIES'}
               </span>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--ink-muted)', marginTop: '2px' }}>

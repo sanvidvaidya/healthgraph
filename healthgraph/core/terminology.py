@@ -154,12 +154,12 @@ CURATED_TERMINOLOGY_CATALOG: List[Dict[str, Any]] = [
     {
         "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
         "systemName": "RxNorm",
-        "code": "860975",
-        "display": "Metformin hydrochloride 1000 MG Extended Release Oral Tablet",
+        "code": "861004",
+        "display": "metformin hydrochloride 1000 MG Oral Tablet",
         "category": "Medication Clinical Drug",
         "usedInResource": "MedicationRequest",
         "usedInField": "medicationCodeableConcept",
-        "clinicalMeaning": "Biguanide oral antidiabetic drug in extended-release tablet form with precise 1000 mg active ingredient formulation.",
+        "clinicalMeaning": "Biguanide oral antidiabetic drug, immediate-release tablet with 1000 mg of metformin hydrochloride.",
         "interopChallenge": "National Drug Codes (NDCs) change whenever packaging or manufacturer changes (thousands of NDCs exist for Metformin). RxNorm normalizes all NDC variants into a single clinical concept."
     },
     {
@@ -224,7 +224,7 @@ def get_interoperability_lesson() -> Dict[str, Any]:
                 "system": "RxNorm",
                 "authority": "U.S. National Library of Medicine",
                 "role": "Normalized Clinical Drugs (Ingredient + Strength + Dose Form)",
-                "example": "860975 -> Metformin HCl 1000 MG ER Tablet"
+                "example": "861004 -> metformin hydrochloride 1000 MG Oral Tablet"
             }
         ]
     }

@@ -11,6 +11,15 @@ import os
 from typing import List, Dict, Any
 
 
+# HL7 v3 ObservationInterpretation codes; low results used to be coded "H".
+INTERPRETATION_CODES = {
+    "Normal": "N",
+    "High": "H",
+    "Low": "L",
+    "Critical High": "HH",
+    "Critical Low": "LL",
+}
+
 def generate_synthetic_bundle() -> Dict[str, Any]:
     """Builds complete FHIR R4 Bundle with 5 patients and realistic clinical histories."""
 
@@ -459,7 +468,7 @@ def generate_synthetic_bundle() -> Dict[str, Any]:
                 "high": {"value": ref_high, "unit": unit}
             }],
             "interpretation": [{
-                "coding": [{"system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": "N" if interp == "Normal" else "H"}],
+                "coding": [{"system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": INTERPRETATION_CODES[interp]}],
                 "text": interp
             }]
         })
@@ -513,8 +522,8 @@ def generate_synthetic_bundle() -> Dict[str, Any]:
         "status": "active",
         "intent": "order",
         "medicationCodeableConcept": {
-            "coding": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "860975", "display": "Metformin hydrochloride 1000 MG Extended Release Oral Tablet"}],
-            "text": "Metformin ER 1000 mg Oral Tablet"
+            "coding": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "861004", "display": "metformin hydrochloride 1000 MG Oral Tablet"}],
+            "text": "Metformin 1000 mg Oral Tablet"
         },
         "subject": {"reference": "Patient/PAT-VANCE-01", "display": "Eleanor Vance"},
         "encounter": {"reference": "Encounter/ENC-VANCE-2023-03"},

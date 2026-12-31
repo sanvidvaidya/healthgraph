@@ -179,7 +179,7 @@ const PRESETS = [
             status: "active",
             intent: "order",
             medicationCodeableConcept: {
-              coding: [{ system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: "860975", display: "Metformin 500mg" }]
+              coding: [{ system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: "860975", display: "24 HR metformin hydrochloride 500 MG Extended Release Oral Tablet" }]
             },
             subject: { reference: "Patient/PAT-ANOMALY-99" },
             requester: { reference: "Practitioner/PRAC-DOES-NOT-EXIST-404", display: "Missing Doctor" }

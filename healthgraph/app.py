@@ -119,6 +119,7 @@ routes.extend([
     Route("/api/validate", endpoint=service.api_post_validate, methods=["POST"]),
     Route("/api/interop/pipeline", endpoint=service.api_get_interop_pipeline, methods=["GET"]),
     Route("/api/chaos/scenarios", endpoint=service.api_get_chaos_scenarios, methods=["GET"]),
+    Route("/api/chaos/check", endpoint=service.api_post_chaos_check, methods=["POST"]),
     Route("/api/trials/screen", endpoint=service.api_get_trials_screen, methods=["GET"]),
     Route("/api/terminology", endpoint=service.api_get_terminology, methods=["GET"]),
     Route("/api/search", endpoint=service.api_get_search, methods=["GET"]),

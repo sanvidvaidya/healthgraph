@@ -23,12 +23,24 @@ export default function QualityLedger({ onSelectResource }) {
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [dimensionFilter, setDimensionFilter] = useState('ALL');
   const [isReportOpen, setIsReportOpen] = useState(false);
+  // The record behind the first dangling reference; the hero panel used to type its drug name in.
+  const [danglingSource, setDanglingSource] = useState(null);
 
   useEffect(() => {
     async function load() {
       try {
         const data = await api.getQualityAudit();
         setAudit(data);
+        const first = (data.findings || []).find(
+          (f) => f.dimension === 'Referential Integrity' && f.rawEvidence?.targetKey
+        );
+        if (first) {
+          try {
+            setDanglingSource(await api.getFhirResource(first.resourceType, first.resourceId));
+          } catch (err) {
+            console.error('Failed to load the dangling-reference source record:', err);
+          }
+        }
       } catch (err) {
         console.error('Failed to load quality audit:', err);
       } finally {
@@ -53,6 +65,18 @@ export default function QualityLedger({ onSelectResource }) {
   const badgeFor = (status) => (status === 'PASSED' ? 'badge-ok' : status === 'ERROR' ? 'badge-error' : 'badge-warn');
   const findings = audit.findings || [];
   const readiness = audit.heuristicReadinessIndicator || {};
+  const dangling = findings.find(
+    (f) => f.dimension === 'Referential Integrity' && f.rawEvidence?.targetKey
+  );
+  const danglingLabel =
+    danglingSource?.medicationCodeableConcept?.text ||
+    danglingSource?.medicationCodeableConcept?.coding?.[0]?.display ||
+    danglingSource?.code?.text ||
+    null;
+  // The audit already validated every record; this is its verdict, not a label.
+  const danglingHasStructuralError = dangling && findings.some(
+    (f) => f.resourceKey === dangling.resourceKey && f.severity === 'ERROR' && f.dimension !== 'Referential Integrity'
+  );
 
   const filteredFindings = findings.filter((f) => {
     if (severityFilter !== 'ALL' && f.severity !== severityFilter) return false;
@@ -140,6 +164,12 @@ export default function QualityLedger({ onSelectResource }) {
       </div>
 
       {/* 2. Visual Failure Fracture Diagram (Hero Forensic Inspection) */}
+      {!dangling && (
+        <div style={{ marginBottom: '40px', padding: '18px 22px', border: '1px solid var(--border-hairline)', borderRadius: '8px', fontSize: '13px', color: 'var(--ink-secondary)' }}>
+          The audit reports no dangling references in this repository.
+        </div>
+      )}
+      {dangling && (
       <div style={{
         marginBottom: '40px',
         padding: '24px 28px',
@@ -189,21 +219,21 @@ export default function QualityLedger({ onSelectResource }) {
               cursor: 'pointer',
               transition: 'border-color 0.15s ease'
             }}
-            onClick={() => onSelectResource('MedicationRequest', 'MED-ANOMALY-DANGLING-PRAC')}
+            onClick={() => onSelectResource(dangling.resourceType, dangling.resourceId)}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span className="badge badge-neutral" style={{ fontSize: '9px', fontWeight: 600 }}>
-                MedicationRequest
+                {dangling.resourceType}
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--emerald)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                ✓ SYNTAX VALID
+              <span style={{ fontSize: '10px', color: danglingHasStructuralError ? 'var(--crimson)' : 'var(--emerald)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                {danglingHasStructuralError ? '✕ STRUCTURAL ERROR' : '✓ NO STRUCTURAL ERRORS'}
               </span>
             </div>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-              MED-ANOMALY-DANGLING-PRAC
+              {dangling.resourceId}
             </div>
             <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
-              Insulin Glargine 100 unit/mL Subcutaneous Soln
+              {danglingLabel || 'No display text on this record'}
             </div>
             <div style={{
               marginTop: '10px',
@@ -215,7 +245,7 @@ export default function QualityLedger({ onSelectResource }) {
               color: 'var(--crimson)',
               borderLeft: '3px solid var(--crimson)'
             }}>
-              requester.reference: "Practitioner/PRAC-UNKNOWN-99"
+              {dangling.rawEvidence.path}.reference: "{dangling.rawEvidence.targetKey}"
             </div>
           </div>
 
@@ -277,10 +307,10 @@ export default function QualityLedger({ onSelectResource }) {
               </span>
             </div>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--crimson)' }}>
-              Practitioner/PRAC-UNKNOWN-99
+              {dangling.rawEvidence.targetKey}
             </div>
             <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
-              Provider Record Missing from Local FHIR Repository
+              {dangling.rawEvidence.targetKey.split('/')[0]} record missing from the local FHIR repository
             </div>
             <div style={{
               marginTop: '10px',
@@ -288,7 +318,9 @@ export default function QualityLedger({ onSelectResource }) {
               color: 'var(--ink-muted)',
               lineHeight: 1.3
             }}>
-              Silent Failure: Prescription exists without verifiable prescriber authority or NPI linkage.
+              {dangling.rawEvidence.path === 'requester'
+                ? 'Silent failure: the prescription exists without a verifiable prescriber.'
+                : `Silent failure: the ${dangling.rawEvidence.path} pointer leads nowhere.`}
             </div>
           </div>
         </div>
@@ -306,12 +338,13 @@ export default function QualityLedger({ onSelectResource }) {
           <AlertCircle size={16} style={{ color: 'var(--crimson)', flexShrink: 0, marginTop: '2px' }} />
           <div>
             <strong style={{ color: 'var(--ink-primary)' }}>Why silent failures occur in healthcare:</strong> Syntactic schema validation (JSON/XML) 
-            passes cleanly because <code style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>requester.reference</code> is a syntactically valid string. 
-            However, semantic resolution fails at query time because the practitioner ID does not exist in the enterprise index. If transmitted across an HIE or FHIR API, 
+            passes cleanly because <code style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{dangling.rawEvidence.path}.reference</code> is a syntactically valid string. 
+            However, semantic resolution fails at query time because the target id does not exist in the repository. If transmitted across an HIE or FHIR API, 
             clinical decision support engines cannot calculate provider specialty, credential validity, or prescription authority.
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. Hairline Instrument Gauge Strip (Replaces bulky card grid) */}
       <div style={{
@@ -352,10 +385,11 @@ export default function QualityLedger({ onSelectResource }) {
               {metrics.structuralValidity?.percentage ?? '--'}%
             </span>
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--emerald)' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: metrics.structuralValidity?.invalidResources ? 'var(--ink-primary)' : 'var(--emerald)' }}>
             {metrics.structuralValidity?.validResources ?? '--'} / {metrics.structuralValidity?.totalResources ?? '--'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--emerald)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+          {/* Green only when there are no errors. */}
+          <div style={{ fontSize: '11px', color: metrics.structuralValidity?.invalidResources ? 'var(--crimson)' : 'var(--emerald)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             {metrics.structuralValidity?.invalidResources ?? '--'} record(s) with a structural error
           </div>
         </div>

@@ -112,11 +112,16 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
                 border: '1px solid rgba(16, 185, 129, 0.3)',
                 fontWeight: 600
               }}>
-                18 Safe Harbor Identifiers Sanitized
+                {(() => {
+                  const list = deidResult?.metrics?.hipaaSafeHarborChecklist;
+                  if (!list) return '18 Safe Harbor identifiers: run to see which are handled';
+                  const handled = list.filter((i) => i.status === 'HANDLED_BY_THIS_PROTOTYPE').length;
+                  return `${handled} of ${list.length} Safe Harbor identifiers handled`;
+                })()}
               </span>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Eliminates PHI re-identification risk through statutory redaction, date-shifting, and calibrated differential privacy noise synthesis.
+              Removes the names, contact details and identifiers it can find, and shifts dates. A prototype, not a certified de-identification tool.
             </p>
           </div>
         </div>
@@ -243,21 +248,18 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
               boxShadow: '0 4px 16px rgba(15,23,42,0.04)'
             }}>
               <h3 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 12px 0', color: 'var(--ink-primary)' }}>
-                Empirical Privacy Risk Model
+                Privacy Risk
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>k-ANONYMITY</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#059669', fontFamily: 'var(--font-mono)' }}>k = 12</div>
-                  <div style={{ fontSize: '10px', color: '#059669' }}>Exceeds threshold (k ≥ 5)</div>
+              {/* The engine returns no k-anonymity or risk figure, so none is shown. */}
+              <div style={{ padding: '12px', borderRadius: '8px', background: 'var(--canvas-bg)', border: '1px solid var(--border-hairline)', marginBottom: '16px' }}>
+                <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>RE-ID RISK</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink-primary)', fontFamily: 'var(--font-mono)' }}>
+                  {deidResult?.metrics?.reidentificationRisk ?? 'Not calculated'}
                 </div>
-
-                <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>RE-ID RISK</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#059669', fontFamily: 'var(--font-mono)' }}>0.018%</div>
-                  <div style={{ fontSize: '10px', color: '#059669' }}>HIPAA Standard &lt; 0.05%</div>
-                </div>
+                {deidResult?.metrics?.limits && (
+                  <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '6px', lineHeight: 1.4 }}>{deidResult.metrics.limits}</div>
+                )}
               </div>
 
               {/* 18 Identifiers Checklist Preview */}
@@ -268,9 +270,13 @@ export default function PrivacySandbox({ onSelectResource, onImportSuccess, sele
                 {deidResult?.metrics?.hipaaSafeHarborChecklist?.map((item, idx) => (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px', borderRadius: '4px', background: 'var(--canvas-bg)', fontSize: '11px' }}>
                     <span style={{ color: 'var(--ink-primary)' }}>{item.identifier}</span>
-                    <span style={{ color: '#059669', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <CheckCircle2 size={12} /> Redacted
-                    </span>
+                    {item.status === 'HANDLED_BY_THIS_PROTOTYPE' ? (
+                      <span title={item.note} style={{ color: '#059669', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <CheckCircle2 size={12} /> Handled
+                      </span>
+                    ) : (
+                      <span title={item.note} style={{ color: 'var(--ink-muted)', fontWeight: 600 }}>Not checked</span>
+                    )}
                   </div>
                 ))}
               </div>

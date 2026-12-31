@@ -145,7 +145,7 @@ def evaluate_cds_rules(patient_id: str, repository, pgx_engine=None) -> List[Dic
         text = (med_concept.get("text") or "").lower()
         codings = med_concept.get("coding", [])
         codes = [c.get("code", "") for c in codings]
-        if "metformin" in text or "860975" in codes or any("metformin" in (c.get("display") or "").lower() for c in codings):
+        if "metformin" in text or "860975" in codes or "861004" in codes or any("metformin" in (c.get("display") or "").lower() for c in codings):
             # A stopped prescription is not a current risk: before this check,
             # a cancelled metformin order still said "discontinue immediately".
             if is_active_medication(med):

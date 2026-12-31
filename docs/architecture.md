@@ -15,7 +15,7 @@ Healthcare information does not originate in a single centralized database; it i
 ```
 ┌────────────────────────────────────────────────┐     ┌────────────────────────────────────────────────┐
 │           Hospital Inpatient EHR               │     │       Commercial Diagnostic Reference Lab      │
-│  - System: Epic Inpatient / Hyperspace         │     │  - System: High-Throughput Chemistry LIMS      │
+│  - System: Inpatient EHR (simulated)           │     │  - System: High-Throughput Chemistry LIMS      │
 │  - Emits: Patient Demographics, Encounters,    │     │  - Emits: Observation Results (HbA1c, eGFR,    │
 │           Surgical Procedures, Conditions      │     │           Troponin I) with Standard LOINC      │
 └───────────────────────┬────────────────────────┘     └───────────────────────┬────────────────────────┘

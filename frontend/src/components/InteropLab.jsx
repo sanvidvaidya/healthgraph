@@ -42,6 +42,8 @@ export default function InteropLab({ onSelectResource }) {
   const [customValidationResult, setCustomValidationResult] = useState(null);
   const [isValidating, setIsValidating] = useState(false);
   const [chaosScenarios, setChaosScenarios] = useState(null);
+  // The real dangling reference, from the audit; the JSX used to name an id the bundle does not hold.
+  const [danglingFinding, setDanglingFinding] = useState(null);
   const [activeChaosKey, setActiveChaosKey] = useState('DANGLING_PROVENANCE');
   const [chaosValidationResult, setChaosValidationResult] = useState(null);
   const [bulkSelectedTypes, setBulkSelectedTypes] = useState(['Patient', 'Observation', 'Condition', 'MedicationRequest']);
@@ -56,12 +58,18 @@ export default function InteropLab({ onSelectResource }) {
   useEffect(() => {
     async function load() {
       try {
-        const [data, scenarios] = await Promise.all([
+        const [data, scenarios, audit] = await Promise.all([
           api.getInteropPipeline(),
-          api.getChaosScenarios().catch(() => null)
+          api.getChaosScenarios().catch(() => null),
+          api.getQualityAudit().catch(() => null)
         ]);
         setPipelineData(data);
         setChaosScenarios(scenarios);
+        setDanglingFinding(
+          (audit?.findings || []).find(
+            (f) => f.dimension === 'Referential Integrity' && f.rawEvidence?.targetKey
+          ) || null
+        );
         if (scenarios && scenarios['DANGLING_PROVENANCE']) {
           api.validateResource(scenarios['DANGLING_PROVENANCE'].sample).then(setChaosValidationResult).catch(() => null);
         }
@@ -122,13 +130,15 @@ export default function InteropLab({ onSelectResource }) {
     const sc = chaosScenarios?.[key];
     if (!sc) return;
     try {
-      const res = await api.validateResource(sc.sample);
-      setChaosValidationResult(res);
+      // The validator alone cannot see these anomalies; the repository checks can.
+      const res = await api.checkChaos(sc.sample);
+      setChaosValidationResult({ ...res.validator, contextFindings: res.contextFindings || [] });
     } catch (err) {
       setChaosValidationResult({
         isValid: false,
         summary: err.message,
-        findings: [{ layer: 1, severity: 'ERROR', message: err.message }]
+        findings: [{ layer: 1, severity: 'ERROR', message: err.message }],
+        contextFindings: []
       });
     }
   };
@@ -374,7 +384,7 @@ export default function InteropLab({ onSelectResource }) {
                     strokeWidth="3" 
                   />
                   <text x="490" y="24" fill="var(--crimson)" fontSize="10" fontFamily="var(--font-mono)" fontWeight="bold" textAnchor="middle">
-                    ✕ REF FRACTURE (PRAC-UNKNOWN-99)
+                    ✕ REF FRACTURE{danglingFinding ? ` (${danglingFinding.rawEvidence.targetKey.split('/').pop()})` : ''}
                   </text>
                 </g>
               )}
@@ -603,8 +613,11 @@ export default function InteropLab({ onSelectResource }) {
                   <div style={{ background: 'var(--surface-recessed)', padding: '14px', borderRadius: '6px', border: '1px solid var(--border-hairline)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
                     <div><strong>Resource:</strong> MedicationRequest/MED-ANOMALY-DANGLING-PRAC</div>
                     <div><strong>Valid:</strong> {curr.sampleIssueReport?.isValid ? 'TRUE' : 'FALSE'}</div>
+                    {/* A single resource cannot show a broken pointer; stage 5 sees the others. */}
                     <div style={{ marginTop: '8px', color: 'var(--amber)', fontWeight: 600 }}>
-                      Findings: {curr.sampleIssueReport?.findings?.length || 1} warning (Dangling practitioner ref).
+                      Findings: {curr.sampleIssueReport?.findings?.length ?? '--'}. These 3 layers read one resource at a
+                      time, so a pointer to a practitioner who is not in the repository is invisible here. Stage 5
+                      catches it.
                     </div>
                     <button
                       onClick={() => onSelectResource('MedicationRequest', 'MED-ANOMALY-DANGLING-PRAC')}
@@ -665,7 +678,11 @@ export default function InteropLab({ onSelectResource }) {
                           <span className={`badge ${customValidationResult.isValid ? 'badge-ok' : 'badge-error'}`}>
                             {customValidationResult.isValid ? 'CONFORMS' : 'NON-CONFORMING'}
                           </span>
-                          <span style={{ fontWeight: 600 }}>{customValidationResult.summary}</span>
+                          {/* /api/validate sends counts, not a summary string. */}
+                          <span style={{ fontWeight: 600 }}>
+                            {customValidationResult.summary ||
+                              `${customValidationResult.errorCount} error(s), ${customValidationResult.warningCount} warning(s)`}
+                          </span>
                         </div>
                         {customValidationResult.findings?.map((f, fi) => (
                           <div key={fi} style={{ padding: '4px 0', borderBottom: '1px solid var(--border-hairline)', color: f.severity === 'ERROR' ? 'var(--crimson)' : 'var(--amber)' }}>
@@ -707,17 +724,18 @@ export default function InteropLab({ onSelectResource }) {
                     </h3>
                   </div>
                   <p style={{ fontSize: '13px', color: 'var(--crimson)', lineHeight: 1.5, marginBottom: '14px' }}>
-                    <code>MedicationRequest/MED-ANOMALY-DANGLING-PRAC</code> targets <code>Practitioner/PRAC-UNKNOWN-99</code>. 
+                    <code>{danglingFinding?.resourceKey ?? 'No dangling reference reported'}</code> targets{' '}
+                    <code>{danglingFinding?.rawEvidence?.targetKey ?? 'nothing'}</code>.
                     The Reference Resolver executed a database lookup, returned <strong>NOT FOUND</strong>, and marked the target pointer as an unresolved ghost reference.
                   </p>
 
                   <div style={{ background: '#FFFFFF', padding: '14px', borderRadius: '6px', border: '1px dashed var(--crimson)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                       <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: 'var(--crimson)' }}>
-                        Source: MedicationRequest/MED-ANOMALY-DANGLING-PRAC
+                        Source: {danglingFinding?.resourceKey ?? 'not reported'}
                       </div>
                       <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-                        Field: requester.reference → Practitioner/PRAC-UNKNOWN-99 [UNRESOLVED]
+                        Field: {danglingFinding?.rawEvidence?.path ?? 'not reported'}.reference → {danglingFinding?.rawEvidence?.targetKey ?? 'not reported'} [UNRESOLVED]
                       </div>
                     </div>
                     <button
@@ -779,15 +797,15 @@ export default function InteropLab({ onSelectResource }) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
                 <div style={{ padding: '14px', background: 'var(--surface-recessed)', borderRadius: '6px' }}>
                   <div style={{ fontSize: '11px', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)' }}>TOTAL NODES</div>
-                  <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{curr.metrics?.nodes || 65}</div>
+                  <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{curr.metrics?.totalNodes ?? '--'}</div>
                 </div>
                 <div style={{ padding: '14px', background: 'var(--surface-recessed)', borderRadius: '6px' }}>
                   <div style={{ fontSize: '11px', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)' }}>DIRECTED EDGES</div>
-                  <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{curr.metrics?.edges || 48}</div>
+                  <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{curr.metrics?.totalEdges ?? '--'}</div>
                 </div>
                 <div style={{ padding: '14px', background: 'var(--surface-recessed)', borderRadius: '6px' }}>
                   <div style={{ fontSize: '11px', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)' }}>DENSITY</div>
-                  <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{curr.metrics?.density?.toFixed(4) || '0.0115'}</div>
+                  <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{curr.metrics?.density != null ? curr.metrics.density.toFixed(4) : '--'}</div>
                 </div>
               </div>
             </div>
@@ -802,14 +820,14 @@ export default function InteropLab({ onSelectResource }) {
                 {(curr.trajectory?.events || []).slice(0, 5).map((ev, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--surface-recessed)', borderRadius: '4px', borderLeft: '3px solid var(--spruce)' }}>
                     <div>
-                      <span className="badge badge-neutral" style={{ marginRight: '8px' }}>{ev.date}</span>
-                      <strong style={{ fontSize: '13px' }}>{ev.type}: {ev.title || ev.summary}</strong>
+                      <span className="badge badge-neutral" style={{ marginRight: '8px' }}>{ev.dateOnly}</span>
+                      <strong style={{ fontSize: '13px' }}>{ev.resourceType}: {ev.title || ev.summary}</strong>
                     </div>
                     <button
-                      onClick={() => onSelectResource(ev.type, ev.resource_id)}
+                      onClick={() => onSelectResource(ev.resourceType, ev.resourceId)}
                       style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)', textDecoration: 'underline', cursor: 'pointer' }}
                     >
-                      {ev.resource_id}
+                      {ev.resourceId}
                     </button>
                   </div>
                 ))}
@@ -958,7 +976,8 @@ export default function InteropLab({ onSelectResource }) {
                   }}>
                     {chaosValidationResult.isValid ? <CheckCircle2 size={16} color="var(--emerald)" /> : <AlertTriangle size={16} color="var(--rose)" />}
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: chaosValidationResult.isValid ? 'var(--emerald)' : 'var(--rose)' }}>
-                      VALIDATOR STATUS: {chaosValidationResult.summary}
+                      VALIDATOR STATUS: {chaosValidationResult.summary ||
+                        `${chaosValidationResult.errorCount} error(s), ${chaosValidationResult.warningCount} warning(s)`}
                     </span>
                   </div>
 
@@ -968,7 +987,37 @@ export default function InteropLab({ onSelectResource }) {
                         • [Layer {f.layer}] <strong style={{ color: f.severity === 'ERROR' ? 'var(--rose)' : 'var(--amber)' }}>{f.severity}</strong>: {f.message}
                       </div>
                     ))}
+                    {!chaosValidationResult.findings?.length && (
+                      <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', padding: '4px 0' }}>
+                        • No findings.
+                      </div>
+                    )}
                   </div>
+
+                  {/* The repository checks see the records this resource would join. */}
+                  {(() => {
+                    const ctx = chaosValidationResult.contextFindings || [];
+                    const caught = ctx.filter((f) => f.scenario === activeChaosKey);
+                    return (
+                      <div style={{ marginTop: '14px' }}>
+                        <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: caught.length ? 'var(--rose)' : 'var(--ink-muted)', marginBottom: '6px' }}>
+                          REPOSITORY CHECK: {caught.length ? `ANOMALY DETECTED (${caught[0].check})` : 'ANOMALY NOT DETECTED'}
+                        </div>
+                        {ctx.length === 0 && (
+                          <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>• No findings.</div>
+                        )}
+                        {ctx.map((f, i) => (
+                          <div key={i} style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)', padding: '4px 0' }}>
+                            • [{f.check}] <strong style={{ color: f.severity === 'ERROR' ? 'var(--rose)' : 'var(--amber)' }}>{f.severity}</strong>: {f.message}
+                          </div>
+                        ))}
+                        <div style={{ marginTop: '8px', fontSize: '11.5px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
+                          The 3-layer validator above checks this resource on its own. The repository check
+                          is given the records it would join, which is what this anomaly needs to be seen.
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div style={{ marginTop: '16px' }}>
                     <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginBottom: '6px' }}>

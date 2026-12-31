@@ -73,7 +73,7 @@ export default function CommandPalette({
       category: 'Patient Records',
       id: `patient-${p.id}`,
       title: p.name,
-      subtitle: `Patient ID: ${p.id} • ${p.gender || 'Verified Subject'}`,
+      subtitle: `Patient ID: ${p.id} • ${p.gender || 'gender not recorded'}`,
       icon: User,
       action: () => {
         setSelectedPatientId(p.id);
@@ -132,7 +132,7 @@ export default function CommandPalette({
       category: 'Clinical Workspaces',
       id: 'tool-ehr-sim',
       title: 'EHR Simulator & CDS Hooks 2.0',
-      subtitle: 'Simulate Epic / Cerner point-of-care workflow with real-time pre-flight decision cards',
+      subtitle: 'Simulated point-of-care ordering workflow with pre-flight decision cards',
       icon: Monitor,
       action: () => {
         setCurrentTab('ehr-sim');
@@ -353,7 +353,7 @@ export default function CommandPalette({
     {
       category: 'Clinical Terminology Lookups',
       id: 'concept-metformin',
-      title: 'Metformin Hydrochloride (RxNorm 860975)',
+      title: 'Metformin Hydrochloride (RxNorm 861004)',
       subtitle: 'First-line biguanide oral antihyperglycemic medication',
       icon: Sparkles,
       action: () => {

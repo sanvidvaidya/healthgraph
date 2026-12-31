@@ -184,10 +184,10 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', fontSize: '12px', color: 'var(--ink-secondary)' }}>
             <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
-              {patient.gender?.toUpperCase() || 'UNKNOWN'}
+              {patient.gender?.toUpperCase() || 'GENDER NOT RECORDED'}
             </span>
             <span style={{ color: 'var(--border-strong)' }}>•</span>
-            <span>DOB: <strong>{patient.birthDate}</strong></span>
+            <span>DOB: <strong>{patient.birthDate || 'Not recorded'}</strong></span>
             <span style={{ color: 'var(--border-strong)' }}>•</span>
             <span>Identifier: <code style={{ fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>{patient.id}</code></span>
             <span style={{ color: 'var(--border-strong)' }}>•</span>
@@ -499,7 +499,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               background: 'rgba(99, 102, 241, 0.15)',
               color: 'var(--indigo)'
             }}>
-              RAF {hccData.currentRafScore}
+              {hccData.totalHccCount} HCC mapped
             </span>
           )}
         </button>
@@ -604,7 +604,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               background: 'rgba(147, 51, 234, 0.15)',
               color: 'var(--purple)'
             }}>
-              {pgxData.variants?.length || 2} Genes Profiled
+              {pgxData.variants?.length ?? 'No'} Genes Profiled
             </span>
           )}
         </button>
@@ -1071,24 +1071,35 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               border: '1px solid var(--border-hairline)'
             }}>
               <div>
-                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>CURRENT RAF SCORE</div>
+                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>CHRONIC CONDITIONS IN THE HCC MAP</div>
                 <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--indigo)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
-                  {hccData.currentRafScore}
+                  {hccData.totalHccCount ?? 'Not returned'}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '2px' }}>
+                  {hccData.unmappedConditionCount ?? 'An unknown number of'} further condition(s) are not in this prototype&rsquo;s map
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>UNRECAPTURED REVENUE RISK</div>
-                <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--rose)', fontFamily: 'var(--font-sans)', marginTop: '4px' }}>
-                  {hccData.unrecapturedRevenueRisk}
+                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>RAF WEIGHT &amp; CAPITATION</div>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '4px', lineHeight: 1.4 }}>
+                  {hccData.totalRafWeight ?? 'Not modelled'}
                 </div>
               </div>
               <div>
                 <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>HEDIS QUALITY GAPS</div>
                 <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-primary)', marginTop: '6px' }}>
-                  {hccData.hedisGaps?.filter(g => g.status === 'ACTION_REQUIRED').length} Action Required
+                  {/* Filter on the statuses the engine sends for an open gap. */}
+                  {hccData.hedisGaps?.filter(g => g.status === 'GAP' || g.status === 'NON_COMPLIANT').length ?? 'Unknown'} Open Gap(s)
                 </div>
               </div>
             </div>
+
+            {/* The engine's own reason for showing no payment figure. */}
+            {hccData.paymentNote && (
+              <div style={{ marginTop: '12px', fontSize: '12px', color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
+                {hccData.paymentNote}
+              </div>
+            )}
           </div>
 
           <div style={{
@@ -1107,14 +1118,14 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                   <tr style={{ borderBottom: '1px solid var(--border-medium)', textAlign: 'left', color: 'var(--ink-muted)' }}>
                     <th style={{ padding: '8px 12px' }}>HCC / ICD-10</th>
                     <th style={{ padding: '8px 12px' }}>CONDITION</th>
-                    <th style={{ padding: '8px 12px' }}>PRIOR YEAR</th>
+                    <th style={{ padding: '8px 12px' }}>LAST DOCUMENTED</th>
                     <th style={{ padding: '8px 12px' }}>CURRENT STATUS</th>
                     <th style={{ padding: '8px 12px' }}>EST. CAPITATION</th>
                     <th style={{ padding: '8px 12px' }}>CLINICAL ACTION</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {hccData.hccCategories?.map((h) => (
+                  {hccData.hccFindings?.map((h) => (
                     <tr key={h.code} style={{ borderBottom: '1px solid var(--border-hairline)' }}>
                       <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--indigo)' }}>
                         {h.code} <span style={{ opacity: 0.7, fontSize: '10px' }}>({h.hccCategory})</span>
@@ -1123,7 +1134,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                         {h.description}
                       </td>
                       <td style={{ padding: '10px 12px', color: 'var(--ink-secondary)', fontSize: '11.5px' }}>
-                        {h.priorYearDocumented}
+                        {h.lastDocumented || 'Not recorded'}
                       </td>
                       <td style={{ padding: '10px 12px' }}>
                         <span style={{
@@ -1132,8 +1143,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                           fontSize: '10.5px',
                           fontFamily: 'var(--font-mono)',
                           fontWeight: 600,
-                          background: h.currentYearStatus.includes('RISK') ? 'rgba(225, 29, 72, 0.12)' : 'rgba(45, 212, 191, 0.12)',
-                          color: h.currentYearStatus.includes('RISK') ? 'var(--rose)' : 'var(--emerald)'
+                          background: h.currentYearStatus === 'DOCUMENTED_THIS_YEAR' ? 'rgba(45, 212, 191, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+                          color: h.currentYearStatus === 'DOCUMENTED_THIS_YEAR' ? 'var(--emerald)' : 'var(--amber)'
                         }}>
                           {h.currentYearStatus}
                         </span>
@@ -1198,9 +1209,6 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                     }}>
                       {g.status}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--indigo)', fontWeight: 600, marginTop: '2px' }}>
-                      {g.qualityScoreImpact ?? ''}
-                    </div>
                   </div>
                 </div>
               ))}
@@ -1253,8 +1261,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               </div>
               <div>
                 <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>CMS STAR RATING IMPACT</div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--emerald)', fontFamily: 'var(--font-sans)', marginTop: '2px' }}>
-                  {medRecData.cmsStarRatingAdherence}
+                <div style={{ fontSize: medRecData.cmsStarRatingAdherence ? '22px' : '12.5px', fontWeight: medRecData.cmsStarRatingAdherence ? 700 : 400, color: medRecData.cmsStarRatingAdherence ? 'var(--emerald)' : 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px', lineHeight: 1.4 }}>
+                  {medRecData.cmsStarRatingAdherence ?? 'Not modelled: it is derived from the adherence figure above.'}
                 </div>
               </div>
               <div>
@@ -1392,8 +1400,8 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               const currentMatch = matched.find(m => m.patientId === patientId);
               const currentExclusion = excluded.find(e => e.patientId === patientId);
               const isCurrentEligible = !!currentMatch;
-              const rationale = isCurrentEligible ? currentMatch.rationale : (currentExclusion?.rationale || 'Does not satisfy clinical inclusion criteria.');
-              const feasibilityRate = trial.feasibilityRate || (item.totalEvaluated ? `${((item.eligibleCount / item.totalEvaluated) * 100).toFixed(1)}%` : '20.0%');
+              const rationale = isCurrentEligible ? currentMatch.rationale : (currentExclusion?.rationale || 'The screen returned no rationale for this patient.');
+              const feasibilityRate = item.totalEvaluated ? `${((item.eligibleCount / item.totalEvaluated) * 100).toFixed(1)}%` : 'No patients screened';
 
               return (
                 <div
@@ -1618,7 +1626,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                   Diplotype: <strong style={{ color: 'var(--ink-primary)', fontFamily: 'var(--font-mono)' }}>{v.diplotype}</strong>
                 </div>
                 <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', background: 'var(--surface-recessed)', padding: '10px 12px', borderRadius: '6px' }}>
-                  {v.clinicalImplication || "Directly modulates systemic exposure, hepatic clearance, and active metabolite generation for indicated regimens."}
+                  {v.clinicalImplication || 'The engine returned no clinical implication for this result.'}
                 </div>
               </div>
             ))}
@@ -1652,18 +1660,26 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               <div style={{ display: 'flex', gap: '16px' }}>
                 <div style={{ textAlign: 'right', borderRight: '1px solid var(--border-medium)', paddingRight: '16px' }}>
                   <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>VULNERABILITY SCORE</div>
-                  <div style={{ fontSize: '22px', fontWeight: 700, color: sdohData?.overall_vulnerability_score > 50 ? 'var(--rose)' : 'var(--emerald)', fontFamily: 'var(--font-mono)' }}>
-                    {sdohData?.overall_vulnerability_score || 0}/100
+                  {/* Unscreened is not a score of 0. */}
+                  <div style={{ fontSize: '22px', fontWeight: 700, color: sdohData?.overall_vulnerability_score > 50 ? 'var(--rose)' : 'var(--ink-secondary)', fontFamily: 'var(--font-mono)' }}>
+                    {sdohData?.overall_vulnerability_score == null ? 'Not screened' : `${sdohData.overall_vulnerability_score}/100`}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>TIER</div>
                   <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: '3px' }}>
-                    {sdohData?.vulnerability_tier || "Standard"}
+                    {sdohData?.vulnerability_tier || 'Not screened'}
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* Where these answers come from, in the engine's own words. */}
+            {sdohData?.dataSource && (
+              <div style={{ marginTop: '14px', fontSize: '12px', color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
+                {sdohData.dataSource}
+              </div>
+            )}
           </div>
 
           {/* SDOH Domains & Assessments */}
@@ -1701,7 +1717,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                       </span>
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', marginTop: '3px' }}>
-                      LOINC: {d.loinc_code} ({d.assessment}) • Screened: {d.screening_date}
+                      LOINC: {d.loinc_code} ({d.assessment}) • Screened: {d.screening_date || 'never'}
                     </div>
                   </div>
                   <span style={{
@@ -1728,6 +1744,11 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-primary)', margin: 0 }}>
               Active Closed-Loop Community Referrals (SDOH Service Delivery)
             </h3>
+            {(sdohData?.recommended_referrals || []).length === 0 && (
+              <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)' }}>
+                No community referral is on file for this patient.
+              </div>
+            )}
             {sdohData?.recommended_referrals?.map((ref) => (
               <div
                 key={ref.id}

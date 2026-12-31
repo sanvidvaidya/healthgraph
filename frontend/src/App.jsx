@@ -299,6 +299,7 @@ export default function App() {
               <ActuarialSandbox
                 onSelectResource={handleSelectResource}
                 setCurrentTab={setCurrentTab}
+                setSelectedPatientId={setSelectedPatientId}
               />
             </motion.div>
           )}

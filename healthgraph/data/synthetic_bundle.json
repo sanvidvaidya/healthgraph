@@ -871,7 +871,7 @@
             "coding": [
               {
                 "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                "code": "H"
+                "code": "L"
               }
             ],
             "text": "Low"
@@ -1151,7 +1151,7 @@
             "coding": [
               {
                 "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                "code": "H"
+                "code": "L"
               }
             ],
             "text": "Low"
@@ -1291,7 +1291,7 @@
             "coding": [
               {
                 "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                "code": "H"
+                "code": "HH"
               }
             ],
             "text": "Critical High"
@@ -1501,7 +1501,7 @@
             "coding": [
               {
                 "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                "code": "H"
+                "code": "L"
               }
             ],
             "text": "Low"
@@ -1781,7 +1781,7 @@
             "coding": [
               {
                 "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
-                "code": "H"
+                "code": "L"
               }
             ],
             "text": "Low"
@@ -1958,11 +1958,11 @@
           "coding": [
             {
               "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
-              "code": "860975",
-              "display": "Metformin hydrochloride 1000 MG Extended Release Oral Tablet"
+              "code": "861004",
+              "display": "metformin hydrochloride 1000 MG Oral Tablet"
             }
           ],
-          "text": "Metformin ER 1000 mg Oral Tablet"
+          "text": "Metformin 1000 mg Oral Tablet"
         },
         "subject": {
           "reference": "Patient/PAT-VANCE-01",

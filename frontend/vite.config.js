@@ -13,6 +13,11 @@ export default defineConfig({
       '/fhir': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
+      },
+      // The ordering screen posts CDS Hooks requests here; without it the tab 404s under `npm run dev`.
+      '/cds-services': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
       }
     }
   },
