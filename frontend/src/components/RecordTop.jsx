@@ -1,41 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { paintLine } from '../pulse';
+import Heartbeat from './Heartbeat';
 import { monthYear } from '../recordSummary';
-
-const BEATS_FOR = 5; // seconds of beating after the page opens or an order changes; then the line rests
-
-/** A drawing, not a reading from the record. Flat while an order is stopped, beating otherwise. */
-function Heartbeat({ flat }) {
-  const canvas = useRef(null);
-  const level = useRef(1);
-  const clock = useRef(0);
-  useEffect(() => {
-    const el = canvas.current;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const from = level.current;
-    const to = flat ? 0 : 1;
-    const start = clock.current;
-    level.current = to;
-    let frame, began;
-    const paint = (s) => {
-      clock.current = start + s;
-      // The change enters at the bright dot and travels left with the line.
-      const at = (share) => { const k = Math.max(0, Math.min(1, (s - (0.94 - share) * 1.6 - 0.2) / 0.3)); return from + (to - from) * k; };
-      paintLine(el, 1, still ? 0 : clock.current * 0.8, still ? () => to : at);
-    };
-    const tick = (now) => {
-      began ??= now;
-      const s = Math.min(BEATS_FOR, (now - began) / 1000);
-      paint(s);
-      if (s < BEATS_FOR) frame = requestAnimationFrame(tick);
-    };
-    if (still) paint(0); else frame = requestAnimationFrame(tick);
-    const resized = new ResizeObserver(() => paint(clock.current - start));
-    resized.observe(el);
-    return () => { cancelAnimationFrame(frame); resized.disconnect(); };
-  }, [flat]);
-  return <canvas ref={canvas} className="rec-pulse" aria-hidden="true" />;
-}
 
 function Chart({ measure, picked, onPick }) {
   const box = useRef(null);
@@ -106,7 +71,7 @@ export default function RecordTop({ page, onCheckOrder }) {
           </div>
           <button className="rec-link" onClick={onCheckOrder}>Check another medicine</button>
         </div>
-        <Heartbeat flat={option.stopped} />
+        <Heartbeat level={option.stopped ? 0 : 1} />
       </section>
 
       <div className="rec-wrap rec-page">

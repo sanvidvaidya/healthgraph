@@ -53,19 +53,19 @@ class TestScreensMatchEngine(unittest.TestCase):
         )
         self.assertIsNotNone(payload["alert"], "a poor metabolizer ordering clopidogrel must raise an alert")
 
-        for field in fields_read_from("PharmacogenomicsLab.jsx", "preOrderResult.alert"):
+        for field in fields_read_from("../orderCheck.js", " a"):
             self.assertIn(field, payload["alert"], f"the screen reads alert.{field}, the API does not send it")
-        for field in fields_read_from("PharmacogenomicsLab.jsx", "preOrderResult?"):
+        for field in fields_read_from("../orderCheck.js", "check"):
             if field in ("alert", "then", "catch"):
                 continue
-            self.assertIn(field, payload, f"the screen reads preOrderResult.{field}, the API does not send it")
+            self.assertIn(field, payload, f"the screen reads check.{field}, the API does not send it")
 
     def test_patient_profile_sends_every_field_the_screen_reads(self):
         payload = self.get(self.service.api_get_patient_pgx_profile, "/api/pgx/profile/PAT-VANCE-01", "PAT-VANCE-01")
-        for field in fields_read_from("PharmacogenomicsLab.jsx", "patientProfile?"):
-            self.assertIn(field, payload, f"the screen reads patientProfile.{field}, the API does not send it")
+        for field in fields_read_from("PharmacogenomicsLab.jsx", "genes"):
+            self.assertIn(field, payload, f"the screen reads genes.{field}, the API does not send it")
         for variant in payload["variants"]:
-            for field in fields_read_from("PharmacogenomicsLab.jsx", "v?"):
+            for field in fields_read_from("PharmacogenomicsLab.jsx", "{v"):
                 self.assertIn(field, variant)
 
     def test_a_dangerous_order_is_never_reported_as_safe(self):

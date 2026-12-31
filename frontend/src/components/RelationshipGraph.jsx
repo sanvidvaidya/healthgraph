@@ -1,550 +1,152 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  GitBranch, 
-  Layers, 
-  ZoomIn, 
-  ZoomOut, 
-  RotateCcw, 
-  Info, 
-  Filter, 
-  CheckCircle2, 
-  AlertTriangle,
-  ArrowRight,
-  RefreshCw,
-  Zap
-} from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
+import { buildMap, KINDS, linksOf } from '../connections';
 
-const TYPE_COLORS = {
-  Patient: '#0C5A56',       // Spruce Teal
-  Encounter: '#1D4ED8',     // Azure Blue
-  Observation: '#065F46',   // Emerald Green
-  Condition: '#B45309',     // Amber
-  MedicationRequest: '#7C3AED', // Purple
-  Procedure: '#0891B2',     // Cyan
-  Practitioner: '#4B5563',  // Slate Gray
-  Organization: '#1F2937',  // Charcoal
-  Ghost: '#DC2626'          // Crimson
-};
+/** Curves between the cards inside `box`, measured from where the page really put them. pairs: [fromId, toId, style]. */
+function useLines(box, pairs) {
+  const [lines, setLines] = useState([]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const o = el.getBoundingClientRect();
+      const at = {};
+      el.querySelectorAll('[data-node]').forEach((n) => { at[n.dataset.node] = n.getBoundingClientRect(); });
+      setLines(pairs.filter(([a, b]) => at[a] && at[b]).map(([a, b, style]) => {
+        const [l, r] = at[a].left <= at[b].left ? [at[a], at[b]] : [at[b], at[a]];
+        const y1 = l.top + l.height / 2 - o.top, y2 = r.top + r.height / 2 - o.top;
+        // Cards in the same column are joined around their left side.
+        if (r.left - l.right < 8) { const x = l.left - o.left; return { key: `${a}>${b}`, style, d: `M${x},${y1} C${x - 26},${y1} ${x - 26},${y2} ${x},${y2}` }; }
+        const x1 = l.right - o.left, x2 = r.left - o.left, m = (x1 + x2) / 2;
+        return { key: `${a}>${b}`, style, d: `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}` };
+      }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [box, pairs]);
+  return lines;
+}
 
-export default function RelationshipGraph({ patientId, setPatientId, patients, onSelectResource }) {
-  const [graphData, setGraphData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('patient');
-  const [selectedNodeId, setSelectedNodeId] = useState(null);
-  const [activeFilter, setActiveFilter] = useState('ALL');
-  const [hoveredNode, setHoveredNode] = useState(null);
+const Lines = ({ lines }) => (
+  <svg className="con-lines" aria-hidden="true">{lines.map((l) => <path key={l.key} d={l.d} pathLength="1" data-style={l.style} />)}</svg>
+);
 
-  const svgRef = useRef(null);
-  const edgeGroupRef = useRef(null);
-
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const data = viewMode === 'patient' && patientId
-          ? await api.getPatientGraph(patientId)
-          : await api.getGraph();
-        setGraphData(data);
-      } catch (err) {
-        console.error('Failed to load graph data:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, [viewMode, patientId]);
-
-  // Deterministic coordinate calculation (NetworkX defines topology; React defines deterministic layout)
-  const layout = useMemo(() => {
-    if (!graphData || !graphData.nodes) return { nodes: [], edges: [] };
-
-    const width = 1200;
-    const height = 760;
-    const cx = width / 2;
-    const cy = height / 2;
-
-    const rawNodes = graphData.nodes;
-    const rawEdges = graphData.edges;
-
-    const patientNodes = rawNodes.filter(n => n.resourceType === 'Patient');
-    const encounterNodes = rawNodes.filter(n => n.resourceType === 'Encounter');
-    const clinicalNodes = rawNodes.filter(n => ['Observation', 'Condition', 'MedicationRequest', 'Procedure'].includes(n.resourceType));
-    const entityNodes = rawNodes.filter(n => ['Practitioner', 'Organization'].includes(n.resourceType) || n.isDangling);
-
-    const positions = {};
-
-    // 1. Center Tier: Patient Subject
-    patientNodes.forEach((n, i) => {
-      const offset = (i - (patientNodes.length - 1) / 2) * 90;
-      positions[n.id] = { x: cx + offset, y: cy, r: 26, node: n };
-    });
-
-    // 2. Ring 1 (Encounters): Radius 170px
-    const encRadius = 170;
-    encounterNodes.forEach((n, i) => {
-      const angle = (i / Math.max(encounterNodes.length, 1)) * 2 * Math.PI - (Math.PI / 2);
-      positions[n.id] = {
-        x: cx + encRadius * Math.cos(angle),
-        y: cy + encRadius * Math.sin(angle),
-        r: 19,
-        node: n
-      };
-    });
-
-    // 3. Ring 2 (Observations, Conditions, Medications): Radius 300px
-    const clinRadius = 300;
-    clinicalNodes.forEach((n, i) => {
-      const angle = (i / Math.max(clinicalNodes.length, 1)) * 2 * Math.PI - (Math.PI / 3);
-      positions[n.id] = {
-        x: cx + clinRadius * Math.cos(angle),
-        y: cy + clinRadius * Math.sin(angle),
-        r: 16,
-        node: n
-      };
-    });
-
-    // 4. Perimeter Ring (Practitioners, Organizations, Ghost/Dangling): Radius 425px
-    const entRadius = 425;
-    entityNodes.forEach((n, i) => {
-      const angle = (i / Math.max(entityNodes.length, 1)) * 2 * Math.PI - (Math.PI / 4);
-      positions[n.id] = {
-        x: cx + entRadius * Math.cos(angle),
-        y: cy + entRadius * Math.sin(angle),
-        r: 17,
-        node: n
-      };
-    });
-
-    const placedNodes = rawNodes.map(n => {
-      const pos = positions[n.id] || { x: cx, y: cy, r: 14, node: n };
-      return {
-        ...n,
-        x: pos.x,
-        y: pos.y,
-        r: pos.r
-      };
-    });
-
-    const placedEdges = rawEdges.map(e => {
-      const src = positions[e.source];
-      const tgt = positions[e.target];
-      return {
-        ...e,
-        x1: src ? src.x : cx,
-        y1: src ? src.y : cy,
-        x2: tgt ? tgt.x : cx,
-        y2: tgt ? tgt.y : cy,
-      };
-    });
-
-    return { nodes: placedNodes, edges: placedEdges };
-  }, [graphData]);
-
-  // Native Web Animations API: Animate edge strokes and flowing dashes when selecting a node
-  useEffect(() => {
-    if (selectedNodeId && edgeGroupRef.current) {
-      const activePaths = edgeGroupRef.current.querySelectorAll('.highlighted-edge');
-      activePaths.forEach(p => {
-        if (p.animate) {
-          p.animate([
-            { strokeDashoffset: '40px' },
-            { strokeDashoffset: '0px' }
-          ], { duration: 600, easing: 'ease-out' });
-        }
-      });
-    }
-  }, [selectedNodeId]);
-
-  const handleNodeClick = (node) => {
-    setSelectedNodeId(node.id === selectedNodeId ? null : node.id);
-    if (onSelectResource && !node.isDangling) {
-      onSelectResource(node.resourceType, node.resourceId);
-    }
-  };
-
-  const filteredNodes = layout.nodes.filter(n => {
-    if (activeFilter === 'ALL') return true;
-    return n.resourceType === activeFilter;
-  });
-
-  const activeConnectedEdgeIds = useMemo(() => {
-    if (!selectedNodeId) return new Set();
-    const set = new Set();
-    layout.edges.forEach(e => {
-      if (e.source === selectedNodeId || e.target === selectedNodeId) {
-        set.add(`${e.source}->${e.target}`);
-      }
-    });
-    return set;
-  }, [selectedNodeId, layout.edges]);
-
-  if (loading) {
+/** One record in the middle and everything it is joined to around it. */
+function Focus({ map, id, onPick, onOpen }) {
+  const box = useRef(null);
+  const node = map.nodes[id] || map.example;
+  const links = linksOf(map, id);
+  const half = Math.ceil(links.length / 2);
+  const cards = links.map((l, i) => ({ ...l, key: `${id}:${i}` }));
+  const pairs = useMemo(() => cards.map((c) => ['focus', c.key, c.missing || c.urgent ? 'red' : c.rule ? 'rule' : 'record']), [map, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lines = useLines(box, pairs);
+  const card = (c) => {
+    const inside = <><span>{c.relation}</span><strong>{c.name}</strong>{c.detail && <small>{c.detail}</small>}</>;
     return (
-      <div style={{ padding: '60px', textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
-        <RefreshCw size={24} className="spin" style={{ margin: '0 auto 12px' }} />
-        <div>COMPUTING DETERMINISTIC TOPOLOGICAL PROJECTION...</div>
-      </div>
+      <li key={c.key} data-node={c.key} data-rule={c.rule} data-red={Boolean(c.missing || c.urgent)}>
+        {c.id && !c.missing ? <button onClick={() => onPick(c.id)}>{inside}</button> : <div>{inside}</div>}
+      </li>
     );
+  };
+  return (
+    <div className="con-focus" ref={box} key={id}>
+      <Lines lines={lines} />
+      <ul>{cards.slice(0, half).map(card)}</ul>
+      <div className="con-centre" data-node="focus" data-red={Boolean(node.stopped)} aria-live="polite">
+        <strong>{node.name}</strong>
+        {node.detail && <small>{node.detail}</small>}
+        {!node.example && <button onClick={() => onOpen(node.type, node.resourceId)}>Open this record</button>}
+      </div>
+      <ul>{cards.slice(half).map(card)}</ul>
+    </div>
+  );
+}
+
+/** Every record of the patient, sorted by kind. Picking one lights up what it is linked to. */
+function FullMap({ map, picked, onPick }) {
+  const box = useRef(null);
+  const near = useMemo(() => new Set(map.links.filter((l) => l.from === picked || l.to === picked).flatMap((l) => [l.from, l.to])), [map, picked]);
+  const pairs = useMemo(() => map.links.map((l) => [l.from, l.to, l.broken ? 'red' : l.from === picked || l.to === picked ? 'on' : picked ? 'off' : 'record']), [map, picked]);
+  const lines = useLines(box, pairs);
+  return (
+    <div className="con-map" ref={box} data-picked={Boolean(picked)}>
+      <Lines lines={lines} />
+      {KINDS.map((kind) => {
+        const own = Object.values(map.nodes).filter((n) => n.kind === kind);
+        return own.length > 0 && (
+          <div key={kind}>
+            <h3>{kind}</h3>
+            <ul>
+              {own.map((n) => (
+                <li key={n.id}>
+                  <button data-node={n.id} data-red={n.missing} data-near={near.has(n.id)} aria-pressed={n.id === picked} onClick={() => onPick(n.id === picked ? null : n.id)}>
+                    <strong>{n.name}</strong>{n.detail && <small>{n.detail}</small>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function RelationshipGraph({ patientId, onSelectResource }) {
+  const [map, setMap] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [focus, setFocus] = useState(null);
+  const [full, setFull] = useState(false);
+  const [picked, setPicked] = useState(null);
+
+  useEffect(() => {
+    let current = true;
+    Promise.all([
+      api.getPatientGraph(patientId),
+      api.getPatientDossier(patientId),
+      api.getCdsAlerts(patientId).catch(() => null),
+      api.getPatientPgxProfile(patientId).catch(() => null),
+      api.preOrderPgxCheck(patientId, 'Clopidogrel (Plavix)').catch(() => null),
+    ]).then(([graph, dossier, alerts, genes, check]) => {
+      if (!current) return;
+      const next = buildMap({ graph, events: dossier.timeline.events, alerts: alerts?.alerts, genes, check });
+      setMap(next);
+      setFocus(next.start);
+    }).catch(() => current && setFailed(true));
+    return () => { current = false; };
+  }, [patientId]);
+
+  if (!map) {
+    return <section className="rec-band con-wait"><div className="rec-wrap"><h1>Connections</h1><p role="status">{failed ? 'The record could not be loaded. Choose the patient again to retry.' : 'Joining up the record.'}</p></div></section>;
   }
 
+  const recentre = !map.focuses.includes(focus);
+  const all = Object.values(map.nodes);
+  const around = all.filter((n) => n.kind === 'People and places').length;
   return (
-    <div style={{
-      position: 'relative',
-      width: '100%',
-      height: 'calc(100vh - var(--header-height, 48px))',
-      overflow: 'hidden',
-      background: 'var(--canvas-bg)'
-    }}>
-      {/* Edge-to-Edge SVG Graph Canvas */}
-      <svg
-        ref={svgRef}
-        width="100%"
-        height="100%"
-        viewBox="0 0 1200 760"
-        preserveAspectRatio="xMidYMid meet"
-        style={{
-          display: 'block',
-          width: '100%',
-          height: '100%',
-          background: 'radial-gradient(rgba(24, 27, 30, 0.08) 1px, transparent 1px)',
-          backgroundSize: '24px 24px'
-        }}
-      >
-        <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="24" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--border-strong)" />
-          </marker>
-          <marker id="arrow-active" viewBox="0 0 10 10" refX="24" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--spruce)" />
-          </marker>
-          <marker id="arrow-error" viewBox="0 0 10 10" refX="24" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--crimson)" />
-          </marker>
-        </defs>
-
-        {/* Concentric Guide Rings */}
-        <circle cx="600" cy="380" r="170" fill="none" stroke="var(--border-hairline)" strokeDasharray="3 3" />
-        <circle cx="600" cy="380" r="300" fill="none" stroke="var(--border-hairline)" strokeDasharray="3 3" />
-        <circle cx="600" cy="380" r="425" fill="none" stroke="var(--border-hairline)" strokeDasharray="3 3" />
-
-        {/* Edges Layer */}
-        <g ref={edgeGroupRef}>
-          {layout.edges.map((e, idx) => {
-            const edgeKey = `${e.source}->${e.target}`;
-            const isConnected = activeConnectedEdgeIds.has(edgeKey);
-            const isDimmed = selectedNodeId && !isConnected;
-            const isDanglingEdge = !e.isResolved;
-
-            return (
-              <g key={`${edgeKey}-${idx}`} opacity={isDimmed ? 0.15 : 1}>
-                <line
-                  className={isConnected ? 'highlighted-edge flowing-conduit' : (isDanglingEdge ? 'broken-edge' : '')}
-                  x1={e.x1}
-                  y1={e.y1}
-                  x2={e.x2}
-                  y2={e.y2}
-                  stroke={isDanglingEdge ? 'var(--crimson)' : (isConnected ? 'var(--spruce)' : 'var(--border-medium)')}
-                  strokeWidth={isConnected || isDanglingEdge ? 2.5 : 1.2}
-                  markerEnd={isDanglingEdge ? "url(#arrow-error)" : (isConnected ? "url(#arrow-active)" : "url(#arrow)")}
-                  strokeDasharray={isDanglingEdge ? '4 4' : (isConnected ? '6 3' : 'none')}
-                />
-                {(isConnected || isDanglingEdge || hoveredNode?.id === e.source) && (
-                  <text
-                    x={(e.x1 + e.x2) / 2}
-                    y={(e.y1 + e.y2) / 2 - 5}
-                    fill={isDanglingEdge ? 'var(--crimson)' : 'var(--spruce)'}
-                    fontSize="9"
-                    fontFamily="var(--font-mono)"
-                    fontWeight="600"
-                    textAnchor="middle"
-                  >
-                    {isDanglingEdge ? 'DANGLING REF' : (e.label || 'ref')}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </g>
-
-        {/* Nodes Layer */}
-        <g>
-          {filteredNodes.map((n) => {
-            const isSelected = selectedNodeId === n.id;
-            const isConnected = selectedNodeId && (
-              activeConnectedEdgeIds.has(`${selectedNodeId}->${n.id}`) ||
-              activeConnectedEdgeIds.has(`${n.id}->${selectedNodeId}`)
-            );
-            const isDimmed = selectedNodeId && !isSelected && !isConnected;
-            const isGhost = n.isDangling;
-            const color = isGhost ? TYPE_COLORS.Ghost : (TYPE_COLORS[n.resourceType] || '#4B5563');
-
-            return (
-              <g
-                key={n.id}
-                transform={`translate(${n.x}, ${n.y})`}
-                opacity={isDimmed ? 0.22 : 1}
-                style={{ cursor: 'pointer', transition: 'opacity 0.2s ease' }}
-                onClick={() => handleNodeClick(n)}
-                onMouseEnter={() => setHoveredNode(n)}
-                onMouseLeave={() => setHoveredNode(null)}
-              >
-                {/* Selection / Focus Ring */}
-                {isSelected && (
-                  <circle
-                    r={n.r + 7}
-                    fill="none"
-                    stroke={isGhost ? 'var(--crimson)' : 'var(--spruce)'}
-                    strokeWidth="2"
-                    strokeDasharray="4 2"
-                  />
-                )}
-
-                {/* Main Node Circle */}
-                <circle
-                  r={n.r}
-                  fill={isGhost ? 'none' : color}
-                  stroke={isGhost ? 'var(--crimson)' : '#FFFFFF'}
-                  strokeWidth={isGhost ? 2.5 : 2}
-                  strokeDasharray={isGhost ? '4 3' : 'none'}
-                  style={{
-                    transition: 'transform 0.15s ease',
-                    filter: isSelected ? 'drop-shadow(0 2px 8px rgba(0,0,0,0.25))' : 'none'
-                  }}
-                />
-
-                {/* Node Short Label */}
-                <text
-                  y="3.5"
-                  fill={isGhost ? 'var(--crimson)' : '#FFFFFF'}
-                  fontSize={n.r > 20 ? 10 : 8}
-                  fontFamily="var(--font-mono)"
-                  fontWeight="700"
-                  textAnchor="middle"
-                >
-                  {isGhost ? '!' : n.resourceType?.substring(0, 3)?.toUpperCase()}
-                </text>
-
-                {/* Node ID below */}
-                <text
-                  y={n.r + 14}
-                  fill={isGhost ? 'var(--crimson)' : 'var(--ink-primary)'}
-                  fontSize="10"
-                  fontFamily="var(--font-mono)"
-                  fontWeight={isSelected ? '700' : '500'}
-                  textAnchor="middle"
-                >
-                  {n.resourceId || n.id}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-      </svg>
-
-      {/* Floating Microscope HUD 1: Top-Left (Identity & View Mode) */}
-      <div className="floating-panel" style={{
-        position: 'absolute',
-        top: '20px',
-        left: '20px',
-        padding: '14px 18px',
-        maxWidth: '340px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <span className="badge badge-spruce">NetworkX Clinical Knowledge Graph</span>
-          <span className="badge badge-real">REAL TOPOLOGY</span>
+    <>
+      <section className="rec-band con-band">
+        <div className="rec-wrap">
+          <h1>Connections</h1>
+          <p>How the records of {map.patient}, a made-up patient, join up. Pick anything to put it in the middle.</p>
+          <div className="rec-orders" role="group" aria-label="Start from">
+            {map.focuses.map((id) => <button key={id} aria-pressed={id === focus} onClick={() => setFocus(id)}>{(map.nodes[id] || map.example).name}</button>)}
+            {recentre && <button aria-pressed="true">{map.nodes[focus].name}</button>}
+          </div>
+          <Focus map={map} id={focus} onPick={setFocus} onOpen={onSelectResource} />
+          <p className="con-key"><i /> written in the record <i data-style="rule" /> worked out by a rule</p>
         </div>
-        <div style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 500, color: 'var(--ink-primary)' }}>
-          Focused Relationship Canvas
-        </div>
-        <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '2px', lineHeight: 1.35 }}>
-          Click any node to focus 1-hop &amp; 2-hop edges. Unrelated nodes recede softly.
-        </div>
-
-        {/* View mode toggle */}
-        <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
-          <button
-            onClick={() => setViewMode('patient')}
-            style={{
-              padding: '4px 8px',
-              borderRadius: '3px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: viewMode === 'patient' ? 'var(--spruce)' : 'var(--surface-recessed)',
-              color: viewMode === 'patient' ? '#FFFFFF' : 'var(--ink-secondary)',
-              border: '1px solid var(--border-hairline)'
-            }}
-          >
-            Subject Subnetwork
-          </button>
-          <button
-            onClick={() => setViewMode('global')}
-            style={{
-              padding: '4px 8px',
-              borderRadius: '3px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: viewMode === 'global' ? 'var(--spruce)' : 'var(--surface-recessed)',
-              color: viewMode === 'global' ? '#FFFFFF' : 'var(--ink-secondary)',
-              border: '1px solid var(--border-hairline)'
-            }}
-          >
-            Global Cohort
-          </button>
-        </div>
+      </section>
+      <div className={full ? 'rec-wrap rec-page con-wide' : 'rec-wrap rec-page'}>
+        <section>
+          <h2>The full map</h2>
+          <p>All {all.length - around} records, the {around === 1 ? 'one person or place' : `${around} people and places`} they name, and the {map.links.length} links between them. Links to {map.patient} aren't drawn, because every record has one.</p>
+          <button className="rec-more con-show" aria-expanded={full} onClick={() => setFull(!full)}>{full ? 'Hide the full map' : 'Show the full map'}</button>
+          {full && <FullMap map={map} picked={picked} onPick={setPicked} />}
+        </section>
       </div>
-
-      {/* Floating Microscope HUD 2: Top-Right (Filter Ribbon & Telemetry) */}
-      <div className="floating-panel" style={{
-        position: 'absolute',
-        top: '20px',
-        right: '20px',
-        padding: '10px 14px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px'
-      }}>
-        {/* Type Filter Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Filter size={12} color="var(--ink-muted)" />
-          {['ALL', 'Patient', 'Encounter', 'Observation', 'Condition', 'MedicationRequest'].map(t => (
-            <button
-              key={t}
-              onClick={() => setActiveFilter(t)}
-              style={{
-                padding: '2px 7px',
-                borderRadius: '3px',
-                fontSize: '10px',
-                fontFamily: 'var(--font-mono)',
-                textTransform: 'uppercase',
-                background: activeFilter === t ? 'var(--spruce-light)' : 'transparent',
-                color: activeFilter === t ? 'var(--spruce)' : 'var(--ink-secondary)',
-                border: activeFilter === t ? '1px solid rgba(12, 90, 86, 0.3)' : '1px solid transparent',
-                cursor: 'pointer'
-              }}
-            >
-              {t === 'MedicationRequest' ? 'Med' : t}
-            </button>
-          ))}
-        </div>
-
-        <span style={{ color: 'var(--border-medium)' }}>|</span>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-          <span>NODES: <strong style={{ color: 'var(--ink-primary)' }}>{layout.nodes.length}</strong></span>
-          <span>EDGES: <strong style={{ color: 'var(--ink-primary)' }}>{layout.edges.length}</strong></span>
-        </div>
-      </div>
-
-      {/* Floating Microscope HUD 3: Bottom-Left (Color Legend) */}
-      <div className="floating-panel" style={{
-        position: 'absolute',
-        bottom: '20px',
-        left: '20px',
-        padding: '8px 14px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        fontSize: '11px',
-        fontFamily: 'var(--font-mono)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: TYPE_COLORS.Patient }} />
-          <span style={{ color: 'var(--ink-secondary)' }}>Patient</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: TYPE_COLORS.Encounter }} />
-          <span style={{ color: 'var(--ink-secondary)' }}>Encounter</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: TYPE_COLORS.Observation }} />
-          <span style={{ color: 'var(--ink-secondary)' }}>Observation</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: TYPE_COLORS.Condition }} />
-          <span style={{ color: 'var(--ink-secondary)' }}>Condition</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: TYPE_COLORS.MedicationRequest }} />
-          <span style={{ color: 'var(--ink-secondary)' }}>Medication</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: TYPE_COLORS.Ghost, border: '1px dashed #DC2626' }} />
-          <span style={{ color: 'var(--crimson)' }}>Ghost (404)</span>
-        </div>
-      </div>
-
-      {/* Floating Microscope HUD 4: Bottom-Right (Selection / Focus Controls) */}
-      {selectedNodeId && (
-        <div className="floating-panel" style={{
-          position: 'absolute',
-          bottom: '20px',
-          right: '20px',
-          padding: '10px 14px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          boxShadow: 'var(--shadow-floating)'
-        }}>
-          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
-            Selected: <strong style={{ color: 'var(--spruce)' }}>{selectedNodeId}</strong>
-          </div>
-          <button
-            onClick={() => setSelectedNodeId(null)}
-            style={{
-              padding: '3px 8px',
-              borderRadius: '3px',
-              fontSize: '10px',
-              fontFamily: 'var(--font-mono)',
-              background: 'var(--surface-recessed)',
-              border: '1px solid var(--border-hairline)',
-              cursor: 'pointer'
-            }}
-          >
-            Clear Focus
-          </button>
-        </div>
-      )}
-
-      {/* Floating Tooltip for Hovered Node */}
-      {hoveredNode && (
-        <div style={{
-          position: 'absolute',
-          bottom: selectedNodeId ? '68px' : '20px',
-          right: '20px',
-          background: 'rgba(24, 27, 30, 0.94)',
-          color: '#FFFFFF',
-          padding: '12px 16px',
-          borderRadius: '6px',
-          fontFamily: 'var(--font-mono)',
-          fontSize: '11px',
-          pointerEvents: 'none',
-          maxWidth: '340px',
-          boxShadow: 'var(--shadow-elevated)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-            <span className="badge badge-neutral" style={{ background: '#374151', color: '#F3F4F6', fontSize: '9px' }}>
-              {hoveredNode.resourceType}
-            </span>
-            <span style={{ color: hoveredNode.isDangling ? '#F87171' : 'var(--mint)', fontWeight: 600 }}>
-              {hoveredNode.isDangling ? 'UNRESOLVED GHOST' : 'ACTIVE RESOURCE'}
-            </span>
-          </div>
-          <div style={{ fontWeight: 600, fontSize: '12px', color: '#F3F4F6' }}>
-            {hoveredNode.id}
-          </div>
-          <div style={{ color: '#D1D5DB', fontSize: '11px', marginTop: '2px' }}>
-            {hoveredNode.title || hoveredNode.status}
-          </div>
-          <div style={{ color: '#9CA3AF', fontSize: '10px', marginTop: '6px', borderTop: '1px solid #374151', paddingTop: '4px' }}>
-            Degree: {hoveredNode.degree || 0} (In: {hoveredNode.inDegree || 0}, Out: {hoveredNode.outDegree || 0})
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

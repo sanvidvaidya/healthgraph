@@ -1,638 +1,115 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Dna, 
-  FlaskConical, 
-  AlertTriangle, 
-  CheckCircle2, 
-  ShieldAlert, 
-  Search, 
-  ChevronRight, 
-  Pill, 
-  FileText, 
-  Layers, 
-  Sparkles,
-  ArrowRight,
-  Info,
-  Check,
-  RefreshCw
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { describeOrder, geneName, geneResult, plainRisk, withoutBrand } from '../orderCheck';
+import Heartbeat from './Heartbeat';
 import WhatIfPanel from './WhatIfPanel';
-import WhyStopped from './WhyStopped';
 
-export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01', onSelectResource, setCurrentTab }) {
-  const [patientId, setPatientId] = useState(selectedPatientId);
+const FIRST = ['Clopidogrel (Plavix)', 'Codeine / Tramadol', 'Atorvastatin (Lipitor)', 'Fluorouracil (5-FU)', 'Abacavir (Ziagen)'];
+const STEP = 420; // ms between the steps of a check
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  useEffect(() => {
-    setPatientId(selectedPatientId);
-  }, [selectedPatientId]);
-  const [patientProfile, setPatientProfile] = useState(null);
-  const [guidelines, setGuidelines] = useState([]);
-  const [activeTab, setActiveTab] = useState('preorder'); // 'preorder' | 'profile' | 'guidelines'
-  const [selectedDrug, setSelectedDrug] = useState('Clopidogrel (Plavix)');
-  const [preOrderResult, setPreOrderResult] = useState(null);
-  const [isChecking, setIsChecking] = useState(false);
+/** Pick a medicine and watch the engine's check run. Every word is built in orderCheck.js from its answer. */
+export default function PharmacogenomicsLab({ patientId }) {
+  const [drug, setDrug] = useState(FIRST[0]);
+  const [genes, setGenes] = useState(null);
+  const [rules, setRules] = useState([]);
+  const [page, setPage] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(0); // steps revealed so far; the answer follows the last one
+  const [edits, setEdits] = useState(0); // counts changes made in the what-if panel, so the check runs again
+  const band = useRef(null);
 
-  const testMedications = [
-    { name: 'Clopidogrel (Plavix)', category: 'Antiplatelet', geneTarget: 'CYP2C19' },
-    { name: 'Codeine / Tramadol', category: 'Opioid Analgesic', geneTarget: 'CYP2D6' },
-    { name: 'Atorvastatin (Lipitor)', category: 'Statin / HMG-CoA', geneTarget: 'SLCO1B1' },
-    { name: 'Fluorouracil (5-FU)', category: 'Antineoplastic', geneTarget: 'DPYD' },
-    { name: 'Abacavir (Ziagen)', category: 'Antiretroviral', geneTarget: 'HLA-B' }
-  ];
+  useEffect(() => { api.getPgxGuidelines().then((r) => setRules(r.catalogue || [])).catch(() => {}); }, []);
 
   useEffect(() => {
-    loadPgxData(patientId);
-  }, [patientId]);
+    let current = true; // a slow answer for the last choice must not land on this one
+    let timer;
+    setFailed(false);
+    setShown(0);
+    Promise.all([api.preOrderPgxCheck(patientId, drug), api.getPatientPgxProfile(patientId)]).then(([check, profile]) => {
+      if (!current) return;
+      setGenes(profile);
+      const next = describeOrder(check, profile);
+      setPage(next);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(next.steps.length); return; }
+      timer = setInterval(() => setShown((n) => { if (n + 1 >= next.steps.length) clearInterval(timer); return n + 1; }), STEP);
+    }).catch(() => current && setFailed(true));
+    return () => { current = false; clearInterval(timer); };
+  }, [patientId, drug, edits]);
 
-  const loadPgxData = async (id) => {
-    try {
-      const [profile, rules] = await Promise.all([
-        api.getPatientPgxProfile(id),
-        api.getPgxGuidelines()
-      ]);
-      setPatientProfile(profile);
-      // The engine returns the catalogue as a flat list; anything else is
-      // treated as empty rather than crashing the page.
-      setGuidelines(Array.isArray(rules?.catalogue) ? rules.catalogue : []);
-      // Auto run pre-order check for initial drug
-      runPreOrderCheck(id, selectedDrug);
-    } catch (err) {
-      console.error('Failed to load PGx data:', err);
-    }
-  };
-
-  const runPreOrderCheck = async (pid, drug) => {
-    setIsChecking(true);
-    try {
-      const res = await api.preOrderPgxCheck(pid, drug);
-      setPreOrderResult(res);
-    } catch (err) {
-      console.error('Pre-order check failed:', err);
-    } finally {
-      setIsChecking(false);
-    }
-  };
-
-  const handleSelectDrug = (drugName) => {
-    setSelectedDrug(drugName);
-    runPreOrderCheck(patientId, drugName);
-  };
+  const done = page && shown >= page.steps.length;
+  const names = [...FIRST, ...(FIRST.includes(drug) ? [] : [drug])];
+  const others = [...new Set(rules.map((r) => r.drug))].filter((d) => !FIRST.some((f) => f.toLowerCase().includes(d))).sort();
+  const checkInstead = (name) => { setDrug(withoutBrand(name)); band.current.scrollIntoView({ block: 'start' }); };
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 28px', color: 'var(--ink-primary)' }}>
-      {/* Protocol Header */}
-      <div style={{ 
-        display: 'flex', 
-        alignItems: 'flex-start', 
-        justifyContent: 'space-between', 
-        marginBottom: '24px', 
-        paddingBottom: '20px', 
-        borderBottom: '1px solid var(--border-hairline)' 
-      }}>
-        <div>
-          <h1 style={{ 
-            fontFamily: 'var(--font-sans)', 
-            fontSize: '24px', 
-            fontWeight: 700, 
-            letterSpacing: '-0.03em', 
-            margin: 0 
-          }}>
-            Check an order against the patient's genes
-          </h1>
-          <p style={{ 
-            margin: '6px 0 0', 
-            fontSize: '13.5px', 
-            color: 'var(--ink-secondary)', 
-            maxWidth: '820px',
-            lineHeight: 1.5 
-          }}>
-            Pick a medicine. HealthGraph looks up the patient's gene results and applies the published CPIC rules before anything is signed.
-          </p>
-        </div>
-
-        {/* Navigation Tabs Pill */}
-        <div style={{
-          display: 'flex',
-          background: 'var(--surface-subtle)',
-          padding: '3px',
-          borderRadius: '6px',
-          border: '1px solid var(--border-hairline)'
-        }}>
-          {[
-            { id: 'preorder', label: 'Check an order' },
-            { id: 'profile', label: 'Gene results' },
-            { id: 'guidelines', label: 'The rules' }
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              style={{
-                padding: '6px 12px',
-                borderRadius: '4px',
-                border: 'none',
-                background: activeTab === tab.id ? 'var(--surface-white)' : 'transparent',
-                color: activeTab === tab.id ? 'var(--spruce)' : 'var(--ink-secondary)',
-                fontWeight: activeTab === tab.id ? 600 : 500,
-                fontSize: '12px',
-                cursor: 'pointer',
-                boxShadow: activeTab === tab.id ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Patient Context Banner */}
-      <div style={{
-        background: 'var(--surface-white)',
-        borderRadius: '8px',
-        border: '1px solid var(--border-hairline)',
-        padding: '12px 18px',
-        marginBottom: '20px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div>
-            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Subject</span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
-              {patientProfile?.patientName || patientId} ({patientProfile?.patientId || patientId})
-            </span>
-          </div>
-          <div style={{ width: '1px', height: '24px', background: 'var(--border-hairline)' }} />
-          <div>
-            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Genomic Readiness</span>
-            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: patientProfile?.profileFound ? 'var(--emerald)' : 'var(--ink-muted)' }}>
-              {patientProfile ? `${patientProfile.pgxReadinessScore}% of catalogue` : '--'}
-            </span>
-          </div>
-          <div style={{ width: '1px', height: '24px', background: 'var(--border-hairline)' }} />
-          <div>
-            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Actionable Variants</span>
-            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--purple)' }}>
-              {patientProfile?.variants?.length ?? 0} Genes Profiled
-            </span>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Tab 1: Point-of-Care Pre-Order Verification */}
-      {activeTab === 'preorder' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px' }}>
-          {/* Drug Selection Panel */}
-          <div style={{
-            background: 'var(--surface-white)',
-            borderRadius: '8px',
-            border: '1px solid var(--border-hairline)',
-            padding: '16px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-          }}>
-            <h3 style={{ 
-              fontSize: '12.5px', 
-              fontFamily: 'var(--font-mono)', 
-              fontWeight: 600, 
-              color: 'var(--ink-muted)', 
-              margin: '0 0 12px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em'
-            }}>
-              Select Order Medication
-            </h3>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {testMedications.map(med => {
-                const isSelected = selectedDrug === med.name;
-                return (
-                  <button
-                    key={med.name}
-                    onClick={() => handleSelectDrug(med.name)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'flex-start',
-                      padding: '10px 12px',
-                      borderRadius: '6px',
-                      border: `1.5px solid ${isSelected ? 'var(--purple)' : 'var(--border-hairline)'}`,
-                      background: isSelected ? 'var(--purple-light)' : 'transparent',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: '2px' }}>
-                      <span style={{ 
-                        fontSize: '12.5px', 
-                        fontFamily: 'var(--font-sans)', 
-                        fontWeight: 600, 
-                        color: isSelected ? 'var(--purple)' : 'var(--ink-primary)' 
-                      }}>
-                        {med.name}
-                      </span>
-                      <span style={{ 
-                        fontSize: '9.5px', 
-                        fontFamily: 'var(--font-mono)', 
-                        padding: '2px 5px', 
-                        borderRadius: '3px',
-                        background: 'rgba(0,0,0,0.04)',
-                        color: 'var(--ink-muted)'
-                      }}>
-                        {med.geneTarget}
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>
-                      {med.category}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Pre-Order Verification CDS Result */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {preOrderResult?.alert ? (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                style={{
-                  background: 'var(--surface-white)',
-                  borderRadius: '8px',
-                  border: `1.5px solid ${preOrderResult.alert.severity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)'}`,
-                  padding: '20px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '6px',
-                      background: preOrderResult.alert.severity === 'CRITICAL' ? 'var(--crimson-light)' : 'var(--amber-light)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
-                      <ShieldAlert size={18} color={preOrderResult.alert.severity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)'} />
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{
-                          fontSize: '10.5px',
-                          fontFamily: 'var(--font-mono)',
-                          fontWeight: 700,
-                          color: preOrderResult.alert.severity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)'
-                        }}>
-                          {preOrderResult.alert.severity === 'CRITICAL' ? 'CRITICAL CPIC CONTRAINDICATION' : 'MODERATE PHARMACOGENOMIC WARNING'}
-                        </span>
-                        {preOrderResult.alert.fdaBlackBox && (
-                          <span style={{
-                            fontSize: '9.5px',
-                            fontFamily: 'var(--font-mono)',
-                            padding: '1px 5px',
-                            borderRadius: '2px',
-                            background: '#000',
-                            color: '#FFF',
-                            fontWeight: 700
-                          }}>
-                            FDA BLACK BOX WARNING
-                          </span>
-                        )}
-                      </div>
-                      <h2 style={{ fontSize: '17px', fontWeight: 700, margin: '2px 0 0', color: 'var(--ink-primary)' }}>
-                        {preOrderResult.drugName}: Toxic or Ineffective for {preOrderResult.alert.gene} {preOrderResult.alert.phenotype}
-                      </h2>
-                    </div>
-                  </div>
-
-                  <span style={{
-                    fontSize: '11px',
-                    fontFamily: 'var(--font-mono)',
-                    padding: '3px 8px',
-                    borderRadius: '4px',
-                    background: 'var(--purple-light)',
-                    color: 'var(--purple)',
-                    fontWeight: 600
-                  }}>
-                    Diplotype: {preOrderResult.alert.diplotype}
-                  </span>
-                </div>
-
-                <WhyStopped result={preOrderResult} />
-
-                {/* Clinical Risk Summary */}
-                <div style={{
-                  background: 'var(--canvas-bg)',
-                  padding: '12px 14px',
-                  borderRadius: '6px',
-                  marginBottom: '14px',
-                  border: '1px solid var(--border-hairline)'
-                }}>
-                  <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
-                    Clinical Risk Mechanism
-                  </span>
-                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-                    {preOrderResult.alert.clinicalRisk}
-                  </p>
-                </div>
-
-                {/* CPIC Clinical Recommendation */}
-                <div style={{
-                  background: 'var(--spruce-light)',
-                  padding: '14px 16px',
-                  borderRadius: '6px',
-                  marginBottom: '14px',
-                  border: '1px solid rgba(13, 148, 136, 0.2)'
-                }}>
-                  <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--spruce-hover)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
-                    CPIC Actionable Recommendation
-                  </span>
-                  <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: 'var(--ink-primary)', lineHeight: 1.45 }}>
-                    {preOrderResult.alert.recommendation}
-                  </p>
-                </div>
-
-                {/* Alternative Medications */}
-                {preOrderResult.alert.alternativeMedications && preOrderResult.alert.alternativeMedications.length > 0 && (
-                  <div>
-                    <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block', marginBottom: '6px' }}>
-                      Recommended Safe Therapeutic Alternatives:
-                    </span>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      {preOrderResult.alert.alternativeMedications.map(alt => (
-                        <div
-                          key={alt}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            padding: '6px 10px',
-                            borderRadius: '4px',
-                            background: 'var(--mint-light)',
-                            border: '1px solid rgba(16, 185, 129, 0.2)',
-                            color: 'var(--emerald)',
-                            fontSize: '12px',
-                            fontWeight: 600
-                          }}
-                        >
-                          <CheckCircle2 size={13} />
-                          <span>{alt}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            ) : (
-              (() => {
-                const status = preOrderResult?.safetyStatus;
-                const outcome = {
-                  PASSED: {
-                    tone: 'var(--emerald)',
-                    background: 'var(--mint-light)',
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                    Icon: CheckCircle2,
-                    title: 'No gene-drug conflict found',
-                    body: `${selectedDrug} was checked against this patient's results for ${(preOrderResult?.genesChecked || []).join(', ')}. No CPIC Level A or B rule is triggered.`,
-                  },
-                  NOT_ASSESSED: {
-                    tone: 'var(--amber)',
-                    background: 'var(--amber-light)',
-                    border: '1.5px solid var(--amber)',
-                    Icon: AlertTriangle,
-                    title: 'Not assessed: the genetic result is missing',
-                    body: `${selectedDrug} depends on ${(preOrderResult?.genesMissing || []).join(', ')}, and this patient has no result for it. This is not a safety clearance; order the test or decide on other grounds.`,
-                  },
-                  NO_RULE: {
-                    tone: 'var(--ink-secondary)',
-                    background: 'var(--surface-subtle)',
-                    border: '1px solid var(--border-hairline)',
-                    Icon: Info,
-                    title: 'Not assessed: no rule for this drug',
-                    body: `The CPIC catalogue loaded here holds no gene-drug rule for ${selectedDrug}, so this screen has nothing to say about it. It does not mean the drug is safe.`,
-                  },
-                }[status] || {
-                  tone: 'var(--ink-secondary)',
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border-hairline)',
-                  Icon: RefreshCw,
-                  title: isChecking ? 'Checking...' : 'No result yet',
-                  body: isChecking ? `Running the CPIC rules for ${selectedDrug}.` : 'Choose a medication to run the pre-order check.',
-                };
-                const { Icon } = outcome;
-                return (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    style={{
-                      background: outcome.background,
-                      borderRadius: '8px',
-                      border: outcome.border,
-                      padding: '20px'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                      <Icon size={20} color={outcome.tone} />
-                      <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: outcome.tone }}>
-                        {outcome.title}
-                      </h3>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-                      {outcome.body}
-                    </p>
-                  </motion.div>
-                );
-              })()
+    <>
+      <section className="rec-band" ref={band}>
+        <div className="rec-wrap">
+          <h1>Check an order</h1>
+          <p>{genes ? `Pick a medicine for ${genes.patientName}, a made-up patient. The rules look it up against the gene results on file.` : 'Pick a medicine.'}</p>
+          <div className="rec-orders" role="group" aria-label="Medicine to check">
+            {names.map((n) => <button key={n} aria-pressed={n === drug} onClick={() => setDrug(n)}>{withoutBrand(n)}</button>)}
+            {others.length > 0 && (
+              <select aria-label="More medicines" value="" onChange={(e) => setDrug(capital(e.target.value))}>
+                <option value="" disabled>More medicines</option>
+                {others.map((d) => <option key={d} value={d}>{capital(d)}</option>)}
+              </select>
             )}
           </div>
+          <div className="rec-answer" aria-live="polite" aria-busy={!done}>
+            <h2>{failed ? 'The check could not run.' : done ? page.verdict : 'Checking the order'}</h2>
+            <p className="ord-text">{failed ? 'Pick the medicine again to retry.' : done ? page.text : 'Looking up the gene result this drug depends on.'}</p>
+          </div>
+          {page && !failed && (
+            <ol className="rec-chain ord-chain" data-state={done ? page.state : 'running'} data-count={page.steps.length} aria-hidden={!done}>
+              {page.steps.map(([label, value], i) => <li key={label} data-shown={i < shown}><span>{label}</span><strong>{i < shown ? value : ''}</strong></li>)}
+            </ol>
+          )}
         </div>
-      )}
+        <Heartbeat level={done ? page.level : 1} />
+      </section>
 
-      {activeTab === 'preorder' && (
-        <div style={{ marginTop: 24 }}><WhatIfPanel
-          patientId={patientId}
-          patientName={patientProfile?.patientName}
-          onChanged={() => loadPgxData(patientId)}
-        /></div>
-      )}
-
-      {/* Tab 2: Patient Genomic Profile */}
-      {activeTab === 'profile' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{
-            background: 'var(--surface-white)',
-            borderRadius: '8px',
-            border: '1px solid var(--border-hairline)',
-            padding: '20px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-          }}>
-            <h3 style={{ 
-              fontSize: '13.5px', 
-              fontFamily: 'var(--font-mono)', 
-              fontWeight: 600, 
-              color: 'var(--ink-muted)', 
-              margin: '0 0 14px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em'
-            }}>
-              Extracted Patient Diplotypes & Metabolizer Phenotypes
-            </h3>
-
-            {patientProfile && !patientProfile.variants?.length && (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-secondary)' }}>
-                This patient has no pharmacogenomic results in the loaded bundle, so no gene-drug check can be made for them.
-              </p>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
-              {patientProfile?.variants?.map((v) => (
-                <div
-                  key={v.gene}
-                  style={{
-                    padding: '14px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-hairline)',
-                    background: 'var(--canvas-bg)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--purple)' }}>
-                      {v.gene}
-                    </span>
-                    <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', padding: '2px 6px', borderRadius: '3px', background: 'rgba(0,0,0,0.04)' }}>
-                      Diplotype: {v.diplotype}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', display: 'block' }}>Phenotype</span>
-                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--ink-primary)' }}>
-                      {v.phenotype}
-                    </span>
-                  </div>
-
-                  <p style={{ margin: 0, fontSize: '11.5px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
-                    {v.clinicalImplication}
-                  </p>
-
-                  {v.activeMedicationInteractions?.length > 0 && (
-                    <div style={{ marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--border-hairline)' }}>
-                      <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--crimson)', fontWeight: 700, display: 'block', marginBottom: '2px' }}>
-                        ACTIVE MEDICATION INTERACTION
-                      </span>
-                      {v.activeMedicationInteractions.map(inter => (
-                        <div key={inter.drug} style={{ fontSize: '11px', color: 'var(--ink-primary)' }}>
-                          <strong>{inter.drug}:</strong> {inter.recommendation}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+      <div className="rec-wrap rec-page">
+        {done && page.advice && (
+          <section>
+            <h2>What the rule says</h2>
+            <dl className="rec-matters">
+              <div><dt>Advice</dt><dd>{page.advice}</dd></div>
+              <div><dt>Evidence</dt><dd>{page.evidence}</dd></div>
+              {page.alternatives.length > 0 && (
+                <div>
+                  <dt>Suggested instead</dt>
+                  <dd>The doctor still decides. Pick one to check it too.
+                    <span className="ord-instead">{page.alternatives.map((m) => <button key={m} onClick={() => checkInstead(m)}>{m}</button>)}</span>
+                  </dd>
                 </div>
+              )}
+            </dl>
+          </section>
+        )}
+        <section>
+          <h2>Try to break it</h2>
+          <WhatIfPanel patientId={patientId} patientName={genes?.patientName} onChanged={() => setEdits((n) => n + 1)} />
+        </section>
+        <section className="ord-more">
+          <details>
+            <summary>Gene results on file{genes ? ` (${genes.variants.length} of ${genes.genesInCatalog})` : ''}</summary>
+            {genes && !genes.variants.length && <p>This patient has none, so no gene check can give an answer.</p>}
+            <dl className="rec-matters">
+              {genes?.variants.map((v) => (
+                <div key={v.gene}><dt>{geneResult(v)}</dt><dd>{plainRisk(v.clinicalImplication)}{v.activeMedicationInteractions.map((m) => <strong key={m.drug}> Taking {m.drug} now: {m.recommendation}</strong>)}</dd></div>
               ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 3: CPIC Guidelines Catalog */}
-      {activeTab === 'guidelines' && (
-        <div style={{
-          background: 'var(--surface-white)',
-          borderRadius: '8px',
-          border: '1px solid var(--border-hairline)',
-          padding: '20px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-        }}>
-          <h3 style={{ 
-            fontSize: '13.5px', 
-            fontFamily: 'var(--font-mono)', 
-            fontWeight: 600, 
-            color: 'var(--ink-muted)', 
-            margin: '0 0 14px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em'
-          }}>
-            CPIC Level A Evidence Guidelines
-          </h3>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {guidelines.map(rule => (
-              <div
-                key={rule.ruleId}
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-hairline)',
-                  background: 'var(--canvas-bg)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>
-                      {rule.gene} ↔ {rule.drug}
-                    </span>
-                    <span style={{
-                      fontSize: '9.5px',
-                      fontFamily: 'var(--font-mono)',
-                      padding: '2px 5px',
-                      borderRadius: '3px',
-                      background: 'var(--purple-light)',
-                      color: 'var(--purple)',
-                      fontWeight: 600
-                    }}>
-                      {rule.cpicLevel}
-                    </span>
-                    {rule.fdaBlackBox && (
-                      <span style={{
-                        fontSize: '9px',
-                        fontFamily: 'var(--font-mono)',
-                        padding: '1px 5px',
-                        borderRadius: '2px',
-                        background: '#000',
-                        color: '#FFF',
-                        fontWeight: 700
-                      }}>
-                        FDA BLACK BOX
-                      </span>
-                    )}
-                  </div>
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                    {rule.phenotype}
-                  </span>
-                </div>
-
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-                  {rule.clinicalRisk}
-                </p>
-
-                <div style={{
-                  padding: '6px 10px',
-                  borderRadius: '4px',
-                  background: 'rgba(13, 148, 136, 0.08)',
-                  fontSize: '11.5px',
-                  color: 'var(--spruce-hover)',
-                  fontWeight: 500
-                }}>
-                  <strong>Recommendation:</strong> {rule.recommendation}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+            </dl>
+          </details>
+          <details>
+            <summary>All {rules.length} rules</summary>
+            <dl className="rec-matters">
+              {rules.map((r) => <div key={r.ruleId}><dt>{capital(r.drug)}, {geneName(r.gene)} {r.phenotype.toLowerCase()}</dt><dd>{r.recommendation} <em>CPIC {r.cpicLevel}.</em></dd></div>)}
+            </dl>
+          </details>
+        </section>
+      </div>
+    </>
   );
 }

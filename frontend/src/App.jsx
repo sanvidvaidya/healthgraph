@@ -182,9 +182,8 @@ export default function App() {
               transition={{ duration: 0.2 }}
             >
               <RelationshipGraph
+                key={selectedPatientId}
                 patientId={selectedPatientId}
-                setPatientId={setSelectedPatientId}
-                patients={patients}
                 onSelectResource={handleSelectResource}
               />
             </motion.div>
@@ -356,9 +355,7 @@ export default function App() {
               transition={{ duration: 0.2 }}
             >
               <PharmacogenomicsLab
-                selectedPatientId={selectedPatientId}
-                onSelectResource={handleSelectResource}
-                setCurrentTab={setCurrentTab}
+                patientId={selectedPatientId}
               />
             </motion.div>
           )}

@@ -1,5 +1,6 @@
 // The words and numbers at the top of the Record page. Everything comes from the engine's answers;
 // what the record doesn't hold is said to be missing, never filled in. Checked by tests/test_record_page.py.
+import { firstSentence, geneResult, stoppedVerdict, withoutBrand } from './orderCheck.js';
 
 const day = 86400000;
 const time = (d) => new Date(d).getTime();
@@ -40,15 +41,18 @@ const plain = (s) => PLAIN[s] || s;
 const RANK = { CRITICAL: 0, WARNING: 1, INFO: 2 };
 
 const test = (name) => TESTS.find(([pattern]) => pattern.test(name));
-const reading = (value, unit) => (unit === '%' ? `${value.toFixed(1)}%` : String(value));
-const medicine = (title) => title.replace(/^Rx Order: /, '').replace(/ Oral Tablet$/, '');
-const withoutDose = (name) => name.replace(/ \(.*$/, '');
-const firstSentence = (s) => s.split(/(?<=[.!?]) /)[0];
+const numberLabel = (value, unit) => (unit === '%' ? `${value.toFixed(1)}%` : String(value));
+export const medicine = (title) => title.replace(/^Rx Order: /, '').replace(/ Oral Tablet$/, '');
+export const testName = (title) => test(title)?.[1] || title;
+export const plainCondition = (title) => CONDITIONS.find(([pattern]) => pattern.test(title))?.[1] || title;
+/** "57.0 mL/min" reads "57 mL/min"; percentages keep their decimal. */
+export const reading = (display) => display.replace(/ %$/, '%').replace(/\.0(?= )/, '');
+export const visitName = (event) => { const what = event.title.replace(/^.*?Encounter: /, ''); return what === 'Encounter' ? '' : what; };
 
 function measures(series) {
   return Object.entries(series || {}).map(([name, raw]) => {
     const points = raw.filter((p) => typeof p.value === 'number' && p.timestamp).map((p) => ({
-      id: p.observationId, date: p.date, time: time(p.timestamp), value: p.value, label: reading(p.value, p.unit),
+      id: p.observationId, date: p.date, time: time(p.timestamp), value: p.value, label: numberLabel(p.value, p.unit),
     })).sort((a, b) => a.time - b.time);
     if (points.length < 2) return null;
     const [, label = name, note = ''] = test(name) || [];
@@ -67,13 +71,13 @@ function days(events) {
   return Object.entries(byDate).sort(([a], [b]) => a.localeCompare(b)).map(([on, all]) => {
     const visit = all.find((e) => e.resourceType === 'Encounter');
     const measured = all.filter((e) => e.resourceType === 'Observation' && e.valueDisplay)
-      .map((e) => { const n = e.title.replace(/^Measurement: /, ''); return `${test(n)?.[1] || n} ${e.valueDisplay.replace(/ %$/, '%').replace(/\.0(?= )/, '')}`; });
+      .map((e) => { const n = e.title.replace(/^Measurement: /, ''); return `${testName(n)} ${reading(e.valueDisplay)}`; });
     const ordered = all.filter((e) => e.resourceType === 'MedicationRequest').map((e) => medicine(e.title));
     const other = all.filter((e) => ['Procedure', 'DiagnosticReport'].includes(e.resourceType)).map((e) => e.title.replace(/^[^:]*: /, ''));
-    const what = visit?.title.replace(/^.*?Encounter: /, '');
+    const what = visit && visitName(visit);
     return {
       date: on, isVisit: Boolean(visit),
-      title: !visit ? 'Recorded that day' : `${/^Emergency /.test(visit.title) ? 'Emergency visit' : 'Visit'}${what && what !== 'Encounter' ? `: ${what}` : ''}`,
+      title: !visit ? 'Recorded that day' : `${/^Emergency /.test(visit.title) ? 'Emergency visit' : 'Visit'}${what ? `: ${what}` : ''}`,
       text: [measured.length && `Measured: ${measured.join(', ')}.`, ordered.length && `Ordered: ${ordered.join(', ')}.`, other.length && `Also done: ${other.join(', ')}.`]
         .filter(Boolean).join(' ') || 'Nothing else was recorded on this day.',
     };
@@ -82,15 +86,14 @@ function days(events) {
 
 function stoppedTop({ check, altCheck }) {
   const a = check.alert;
-  const drug = withoutDose(check.drugName);
-  const barely = a.gene === 'CYP2C19' && a.phenotype === 'Poor Metabolizer';
+  const drug = withoutBrand(check.drugName);
   const options = [{
     name: drug, button: `Order ${drug.toLowerCase()}`, stopped: true,
-    verdict: barely ? 'Stopped. This drug would barely work for this patient.' : 'This order is stopped.',
-    steps: [['The order', drug], ['The gene result', `${a.gene} ${a.diplotype}: ${a.phenotype.toLowerCase()}`], ['The rule says', firstSentence(a.recommendation)]],
+    verdict: stoppedVerdict(a),
+    steps: [['The order', drug], ['The gene result', geneResult(a)], ['The rule says', firstSentence(a.recommendation)]],
   }];
   if (altCheck) {
-    const name = withoutDose(altCheck.drugName);
+    const name = withoutBrand(altCheck.drugName);
     const own = altCheck.alert ? `It has its own warning: ${firstSentence(altCheck.alert.recommendation)}`
       : altCheck.safetyStatus === 'NO_RULE' ? 'No gene rule of its own, so nothing to check'
         : altCheck.safetyStatus === 'PASSED' ? 'No warning from its own gene rule' : 'Its own gene check could not be completed';
@@ -117,7 +120,7 @@ function top({ dossier, alerts, genes, check, altCheck }) {
       kind: 'medicine', text: "This medicine is in the patient's record now.",
       alertId: alerts.find((a) => a.id.includes(variant.gene) || a.title.includes(variant.gene))?.id,
       options: [{ stopped: false, verdict: 'One current medicine needs a second look.', steps: [
-        ['The medicine', order ? medicine(order.title) : drug.drug], ['The gene result', `${variant.gene} ${variant.diplotype}: ${variant.phenotype.toLowerCase()}`], ['The rule says', drug.recommendation]] }],
+        ['The medicine', order ? medicine(order.title) : drug.drug], ['The gene result', geneResult(variant)], ['The rule says', drug.recommendation]] }],
     };
   }
   if (alerts.length) return fromAlert(alerts[0]);
@@ -135,8 +138,7 @@ export function summarise(input) {
   const events = dossier.timeline?.events || [];
   const name = patient.name?.[0]?.text || [...(patient.name?.[0]?.given || []), patient.name?.[0]?.family].filter(Boolean).join(' ') || patient.id;
   const conditions = [...new Set(events.filter((e) => e.resourceType === 'Condition').map((e) => {
-    const own = e.title.replace(/^Condition Diagnosed: /, '');
-    return CONDITIONS.find(([pattern]) => pattern.test(own))?.[1] || own;
+    return plainCondition(e.title.replace(/^Condition Diagnosed: /, ''));
   }))];
   const first = top({ ...input, alerts });
   const medicines = events.filter((e) => e.resourceType === 'MedicationRequest' && e.status === 'active').map((e) => medicine(e.title));
