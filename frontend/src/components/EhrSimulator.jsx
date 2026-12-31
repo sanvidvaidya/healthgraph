@@ -20,7 +20,7 @@ import {
   RefreshCw,
   Cpu
 } from 'lucide-react';
-import PageTop, { words } from './PageTop';
+import PageTop, { More, words } from './PageTop';
 import { api } from '../api';
 
 export default function EhrSimulator({ onSelectResource, setCurrentTab, selectedPatientId: patientId = 'PAT-VANCE-01' }) {
@@ -122,8 +122,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
     sex: current?.gender ? current.gender[0].toUpperCase() + current.gender.slice(1) : 'Not recorded',
     location: current?.managingOrg || 'Not recorded',
     attending: 'Not recorded in this bundle',
-    allergies: 'No allergy records in this bundle',
-    code: 'Not recorded'
+    allergies: 'No allergy records in this bundle'
   };
 
   return (
@@ -195,17 +194,6 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '16px', fontWeight: 700 }}>{patientDemographics.name}</span>
                   <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', opacity: 0.8 }}>{patientDemographics.mrn}</span>
-                  <span style={{
-                    fontSize: '13px',
-                    fontFamily: 'var(--font-mono)',
-                    padding: '1px 6px',
-                    borderRadius: '3px',
-                    background: '#DC2626',
-                    color: '#FFF',
-                    fontWeight: 700
-                  }}>
-                    {patientDemographics.code}
-                  </span>
                 </div>
                 <div style={{ fontSize: '13px', opacity: 0.75, display: 'flex', gap: '12px', marginTop: '2px' }}>
                   <span>DOB: {patientDemographics.dob}</span>
@@ -222,7 +210,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
           </div>
 
           {/* Split-Screen Workspace */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1.1fr) minmax(360px, 1fr)', minHeight: '620px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1.1fr) minmax(360px, 1fr)' }}>
             {/* Left Column: Clinician Order Desk */}
             <div style={{
               background: '#0B2A30',
@@ -511,6 +499,8 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                   })}
 
                   {/* Patient-View Cards (HCC Recapture & Quality Gaps) */}
+                  {patientCards.length > 0 && <More title={`Also in this patient's record (${patientCards.length})`} open={patientCards.some((c) => c.indicator === 'critical')}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   {patientCards.map(card => {
                     const isWarn = card.indicator === 'warning';
                     const isCrit = card.indicator === 'critical';
@@ -609,6 +599,8 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                       </motion.div>
                     );
                   })}
+                  </div>
+                  </More>}
                 </div>
               )}
             </div>

@@ -79,7 +79,7 @@ export default function QualityLedger({ onSelectResource }) {
   return (
     <>
       <PageTop tab="quality" lead="An automatic check of the sample records for broken links, missing details, impossible dates and duplicates. Some faults were planted on purpose.">
-        <p className="page-note"><strong>Overall score: {readiness.score ?? 'Not returned'}{readiness.score != null && '%'}.</strong> {readiness.weights}</p>
+        <p className="page-note"><strong>Overall score: {readiness.score ?? 'Not returned'}{readiness.score != null && '%'}.</strong> How it is weighted: {readiness.weights}.</p>
         <div className="rec-orders"><button onClick={() => setIsReportOpen(true)}>Open the printable report</button></div>
       </PageTop>
       <div className="rec-wrap page-body">

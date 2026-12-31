@@ -17,8 +17,8 @@ export default function PageTop({ tab, lead, children }) {
 }
 
 /** A long part of a page, folded until someone asks for it. */
-export function More({ title, children }) {
-  return <details className="more"><summary>{title}</summary><div>{children}</div></details>;
+export function More({ title, open, children }) {
+  return <details className="more" open={open}><summary>{title}</summary><div>{children}</div></details>;
 }
 
 /** Raw engine data, folded, in a box that scrolls inside itself. */

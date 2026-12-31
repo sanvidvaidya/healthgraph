@@ -734,6 +734,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
       {/* ========================================================================= */}
       {/* VISUAL SEMANTIC FIDELITY & LOSS BREAKDOWN DECK                            */}
       {/* ========================================================================= */}
+      <More title={`What was kept, guessed or lost: ${fidelityText} kept`}>
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
@@ -879,6 +880,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
           })}
         </div>
       </motion.div>
+      </More>
       </div>
     </>
   );

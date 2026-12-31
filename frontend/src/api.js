@@ -95,8 +95,20 @@ export const api = {
   // SMART-on-FHIR
   getSmartPresets: () => get('/api/smart/presets'),
   discoverSmart: (iss) => get(`/api/smart/discover?iss=${enc(iss)}`),
-  exchangeSmartToken: (body) => post('/api/smart/exchange', body),
-  ingestSmartPatient: (body) => post('/api/smart/ingest', body),
+  getPracticeServer: () => get('/.well-known/smart-configuration'),
+  /** RFC 7636: a random secret, and its SHA-256 in base64url. */
+  makePkce: async () => {
+    const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    return { verifier, challenge: b64(new Uint8Array(hash)) };
+  },
+  signInToPractice: async (patientId, { verifier, challenge }) => {
+    const { code } = await get(`/oauth/authorize?launch=${enc(patientId)}&code_challenge=${enc(challenge)}`);
+    return post('/oauth/token', { code, code_verifier: verifier });
+  },
+  countRecords: async (patientId, types) =>
+    Object.fromEntries(await Promise.all(types.map(async (t) => [t, (await get(`/fhir/${t}?patient=${enc(patientId)}`)).total]))),
 
   // FHIR Subscriptions & REST Hooks
   getSubscriptions: (status = '') => get(`/fhir/Subscription${status ? `?status=${enc(status)}` : ''}`),

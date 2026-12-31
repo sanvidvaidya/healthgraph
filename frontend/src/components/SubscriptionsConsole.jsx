@@ -109,98 +109,14 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
 
   return (
     <>
-      <PageTop tab="subscriptions" lead="Send a made-up event, such as a bad kidney result, and see which alerts it sets off. Nothing leaves this page.">
+      <PageTop tab="subscriptions" lead="Send a made-up event, such as a bad kidney result, and see which alerts it sets off. Nothing is sent to a real hospital.">
         <p className="page-note">{subscriptions.length} alert rules are listening.</p>
       </PageTop>
       <div className="rec-wrap page-body">
       {/* Main Grid: Subscriptions Registry & Point-of-Care Simulator */}
       <div style={{ display: 'grid', gridTemplateColumns: '400px 1fr', gap: '24px', marginBottom: '24px' }}>
-        {/* Left Column: Registered Subscriptions */}
+        {/* Left Column: the event to send */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{
-            background: 'var(--surface-white)',
-            borderRadius: '8px',
-            border: '1px solid var(--border-hairline)',
-            padding: '16px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ 
-                fontSize: '15px', 
-                fontFamily: 'var(--font-mono)', 
-                fontWeight: 600, 
-                color: 'var(--ink-muted)', 
-                margin: 0
-              }}>
-                Rules that are listening
-              </h3>
-              <button 
-                onClick={loadSubscriptionsAndAudit}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
-                title="Refresh"
-              >
-                <RefreshCw size={13} color="var(--ink-muted)" />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {subscriptions.map((sub) => (
-                <div
-                  key={sub.id}
-                  style={{
-                    padding: '12px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-hairline)',
-                    background: 'var(--canvas-bg)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ 
-                      fontSize: '14px', 
-                      fontFamily: 'var(--font-mono)', 
-                      fontWeight: 600, 
-                      color: 'var(--spruce)' 
-                    }}>
-                      {sub.id}
-                    </span>
-                    <span style={{
-                      fontSize: '13px',
-                      fontFamily: 'var(--font-mono)',
-                      padding: '2px 6px',
-                      borderRadius: '3px',
-                      background: sub.status === 'active' ? 'var(--mint-light)' : 'var(--amber-light)',
-                      color: sub.status === 'active' ? 'var(--emerald)' : 'var(--amber)',
-                      fontWeight: 700
-                    }}>
-                      {words(sub.status)}
-                    </span>
-                  </div>
-
-                  <span style={{ fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
-                    {sub.reason}
-                  </span>
-
-                  <div style={{ 
-                    marginTop: '4px',
-                    padding: '4px 6px',
-                    borderRadius: '3px',
-                    background: 'rgba(0,0,0,0.03)',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '13px',
-                    color: 'var(--ink-muted)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}>
-                    Criteria: {sub.criteria}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
 
           {/* Clinical Simulation Trigger Card */}
           <div style={{
@@ -236,14 +152,14 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                       alignItems: 'flex-start',
                       padding: '9px 12px',
                       borderRadius: '6px',
-                      border: `1.5px solid ${isSelected ? 'var(--azure)' : 'var(--border-hairline)'}`,
-                      background: isSelected ? 'var(--azure-light)' : 'transparent',
+                      border: `1.5px solid ${isSelected ? 'var(--spruce)' : 'var(--border-hairline)'}`,
+                      background: isSelected ? 'var(--spruce-light)' : 'transparent',
                       cursor: 'pointer',
                       textAlign: 'left'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: '2px' }}>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: isSelected ? 'var(--azure)' : 'var(--ink-primary)' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: isSelected ? 'var(--spruce)' : 'var(--ink-primary)' }}>
                         {ev.name}
                       </span>
                       <span style={{
@@ -492,6 +408,93 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
           </div>
         </div>
       </div>
+
+      <More title={`The ${subscriptions.length} rules that are listening`}>
+          <div style={{
+            background: 'var(--surface-white)',
+            borderRadius: '8px',
+            border: '1px solid var(--border-hairline)',
+            padding: '16px',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <h3 style={{ 
+                fontSize: '15px', 
+                fontFamily: 'var(--font-mono)', 
+                fontWeight: 600, 
+                color: 'var(--ink-muted)', 
+                margin: 0
+              }}>
+                Rules that are listening
+              </h3>
+              <button 
+                onClick={loadSubscriptionsAndAudit}
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                title="Refresh"
+              >
+                <RefreshCw size={13} color="var(--ink-muted)" />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {subscriptions.map((sub) => (
+                <div
+                  key={sub.id}
+                  style={{
+                    padding: '12px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-hairline)',
+                    background: 'var(--canvas-bg)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ 
+                      fontSize: '14px', 
+                      fontFamily: 'var(--font-mono)', 
+                      fontWeight: 600, 
+                      color: 'var(--spruce)' 
+                    }}>
+                      {sub.id}
+                    </span>
+                    <span style={{
+                      fontSize: '13px',
+                      fontFamily: 'var(--font-mono)',
+                      padding: '2px 6px',
+                      borderRadius: '3px',
+                      background: sub.status === 'active' ? 'var(--mint-light)' : 'var(--amber-light)',
+                      color: sub.status === 'active' ? 'var(--emerald)' : 'var(--amber)',
+                      fontWeight: 700
+                    }}>
+                      {words(sub.status)}
+                    </span>
+                  </div>
+
+                  <span style={{ fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+                    {sub.reason}
+                  </span>
+
+                  <div style={{ 
+                    marginTop: '4px',
+                    padding: '4px 6px',
+                    borderRadius: '3px',
+                    background: 'rgba(0,0,0,0.03)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '13px',
+                    color: 'var(--ink-muted)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>
+                    Criteria: {sub.criteria}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+      </More>
       </div>
     </>
   );

@@ -513,7 +513,7 @@ export default function InteropLab({ onSelectResource }) {
                     {/* A single resource cannot show a broken pointer; stage 5 sees the others. */}
                     <div style={{ marginTop: '8px', color: 'var(--amber)', fontWeight: 600 }}>
                       Findings: {curr.sampleIssueReport?.findings?.length ?? '--'}. These 3 layers read one resource at a
-                      time, so a pointer to a practitioner who is not in the repository is invisible here. Stage 5
+                      time, so a pointer to a practitioner who is not in the repository is invisible here. Step 5
                       catches it.
                     </div>
                     <button

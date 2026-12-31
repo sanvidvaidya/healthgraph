@@ -1,6 +1,8 @@
 # HealthGraph SMART-on-FHIR App Launch Protocol
 
-> Specification, Security Architecture, and Integration Guide for live EHR connectivity.
+> How a SMART launch works, and which parts HealthGraph has.
+
+**What works today:** the "Connect a hospital" page does all four steps against HealthGraph's own practice server, with made-up patients. Public test servers answer step 1 (discovery) only. HealthGraph has no `/smart/launch` or `/smart/callback` page, so it cannot sign in to a real hospital. Sections 2 and 3 describe the standard sequence.
 
 ---
 

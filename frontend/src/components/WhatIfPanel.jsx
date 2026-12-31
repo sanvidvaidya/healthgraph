@@ -12,7 +12,7 @@ import { setRecordEdited, useRecordEdited } from '../editedRecord';
 const SEVERITY_COLOURS = {
   CRITICAL: 'var(--crimson)',
   WARNING: 'var(--amber)',
-  INFO: 'var(--indigo)',
+  INFO: 'var(--spruce)',
 };
 
 export default function WhatIfPanel({ patientId, patientName, onChanged }) {

@@ -10,7 +10,7 @@ const STATUS_LABELS = {
   WARNING: { label: 'Warned', colour: 'var(--amber)', note: 'Allowed, with a dose or monitoring change.' },
   PASSED: { label: 'Passed', colour: 'var(--emerald)', note: 'Checked against a real result and cleared.' },
   NO_RULE: { label: 'No rule', colour: 'var(--ink-muted)', note: 'No CPIC rule covers this drug.' },
-  NOT_ASSESSED: { label: 'Not assessed', colour: 'var(--indigo)', note: 'The genetic result the rule needs is missing.' },
+  NOT_ASSESSED: { label: 'Not assessed', colour: 'var(--spruce)', note: 'The genetic result the rule needs is missing.' },
 };
 
 function Stat({ label, value, sub }) {
@@ -87,7 +87,7 @@ export default function BenchmarkLab() {
 
   return (
     <>
-      <PageTop tab="benchmark" lead="Five sample patients can't show how often a rule fires, or whether it ever does. This makes up a whole group of patients, runs every rule over them in your browser, and counts. The same seed always gives the same result.">
+      <PageTop tab="benchmark" lead="Five sample patients can't show how often a rule fires, or whether it ever does. This makes up a whole group of patients, runs every rule over them, and counts. The same seed always gives the same result.">
         <div className="rec-orders">
           <label>Patients
             <select value={size} onChange={(e) => setSize(Number(e.target.value))} disabled={running}>
@@ -120,7 +120,7 @@ export default function BenchmarkLab() {
             subtitle={`${result.patients.toLocaleString()} generated patients, ${result.resources.toLocaleString()} FHIR resources, seed ${result.cohort?.seed}. Reproduce it with: ${result.reproduce}`}
           >
             <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
-              <Stat label="Total time" value={`${(result.timing.totalMs / 1000).toFixed(2)} s`} sub="in this browser tab" />
+              <Stat label="Total time" value={`${(result.timing.totalMs / 1000).toFixed(2)} s`} sub="to run everything" />
               <Stat label="Per patient" value={`${result.timing.msPerPatient} ms`} sub="every rule, every order" />
               <Stat label="Orders checked" value={orderTotal.toLocaleString()} sub={`${result.orderChecks.drugsTried.length} drugs × every patient`} />
               <Stat label="Alerts raised" value={result.cds.totalAlerts.toLocaleString()} sub={`mean ${result.cds.alertsPerPatient.mean} per patient`} />

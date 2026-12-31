@@ -150,10 +150,10 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
       });
 
   const getCategoryColor = (cat, type) => {
-    if (type === 'Encounter') return 'var(--azure)';
+    if (type === 'Encounter') return 'var(--spruce)';
     if (type === 'Observation') return 'var(--emerald)';
     if (type === 'Condition') return 'var(--amber)';
-    if (type === 'MedicationRequest') return 'var(--purple)';
+    if (type === 'MedicationRequest') return 'var(--spruce)';
     if (type === 'Procedure') return 'var(--spruce)';
     return 'var(--ink-secondary)';
   };
@@ -497,7 +497,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             whiteSpace: 'nowrap'
           }}
         >
-          <TrendingUp size={15} color="var(--indigo)" />
+          <TrendingUp size={15} color="var(--spruce)" />
           <span>Risk and care gaps</span>
           {hccData && (
             <span style={{
@@ -506,7 +506,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               padding: '1px 6px',
               borderRadius: '9999px',
               background: 'rgba(13, 148, 136, 0.15)',
-              color: 'var(--indigo)'
+              color: 'var(--spruce)'
             }}>
               {hccData.totalHccCount} HCC mapped
             </span>
@@ -532,7 +532,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             whiteSpace: 'nowrap'
           }}
         >
-          <Pill size={15} color="var(--purple)" />
+          <Pill size={15} color="var(--spruce)" />
           <span>Medicines</span>
           {medRecData && (
             <span style={{
@@ -541,7 +541,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               padding: '1px 6px',
               borderRadius: '9999px',
               background: 'rgba(13, 148, 136, 0.15)',
-              color: 'var(--purple)'
+              color: 'var(--spruce)'
             }}>
               {medRecData.overallPdcAdherence ?? 'No claims data'}
             </span>
@@ -602,7 +602,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             whiteSpace: 'nowrap'
           }}
         >
-          <Dna size={15} color="var(--purple)" />
+          <Dna size={15} color="var(--spruce)" />
           <span>Genes</span>
           {pgxData && (
             <span style={{
@@ -611,7 +611,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
               padding: '1px 6px',
               borderRadius: '9999px',
               background: 'rgba(13, 148, 136, 0.15)',
-              color: 'var(--purple)'
+              color: 'var(--spruce)'
             }}>
               {pgxData.variants?.length ?? 'No'} Genes Profiled
             </span>
@@ -1048,7 +1048,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           <div style={{
             background: 'var(--surface-white)',
             border: '1px solid var(--border-medium)',
-            borderLeft: '5px solid var(--indigo)',
+            borderLeft: '5px solid var(--spruce)',
             borderRadius: '8px',
             padding: '24px',
             boxShadow: 'var(--shadow-card)'
@@ -1080,7 +1080,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             }}>
               <div>
                 <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>CHRONIC CONDITIONS IN THE HCC MAP</div>
-                <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--indigo)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--spruce)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
                   {hccData.totalHccCount ?? 'Not returned'}
                 </div>
                 <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginTop: '2px' }}>
@@ -1135,7 +1135,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                 <tbody>
                   {hccData.hccFindings?.map((h) => (
                     <tr key={h.code} style={{ borderBottom: '1px solid var(--border-hairline)' }}>
-                      <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--indigo)' }}>
+                      <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--spruce)' }}>
                         {h.code} <span style={{ opacity: 0.7, fontSize: '13px' }}>({h.hccCategory})</span>
                       </td>
                       <td style={{ padding: '10px 12px', fontWeight: 500, color: 'var(--ink-primary)' }}>
@@ -1231,7 +1231,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           <div style={{
             background: 'var(--surface-white)',
             border: '1px solid var(--border-medium)',
-            borderLeft: '5px solid var(--purple)',
+            borderLeft: '5px solid var(--spruce)',
             borderRadius: '8px',
             padding: '24px',
             boxShadow: 'var(--shadow-card)'
@@ -1263,7 +1263,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             }}>
               <div>
                 <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>OVERALL PDC ADHERENCE</div>
-                <div style={{ fontSize: medRecData.overallPdcAdherence ? '22px' : '12.5px', fontWeight: medRecData.overallPdcAdherence ? 700 : 400, color: medRecData.overallPdcAdherence ? 'var(--purple)' : 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px', lineHeight: 1.4 }}>
+                <div style={{ fontSize: medRecData.overallPdcAdherence ? '22px' : '12.5px', fontWeight: medRecData.overallPdcAdherence ? 700 : 400, color: medRecData.overallPdcAdherence ? 'var(--spruce)' : 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px', lineHeight: 1.4 }}>
                   {medRecData.overallPdcAdherence ?? medRecData.adherenceNote}
                 </div>
               </div>
@@ -1309,7 +1309,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
                 >
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Pill size={15} color="var(--purple)" />
+                      <Pill size={15} color="var(--spruce)" />
                       <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-primary)' }}>
                         {m.display}
                       </span>
@@ -1579,7 +1579,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <Dna size={22} color="var(--purple)" />
+                  <Dna size={22} color="var(--spruce)" />
                   <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--ink-primary)', margin: 0 }}>
                     Patient Pharmacogenomic Profile &amp; CPIC Guidelines
                   </h2>

@@ -16,7 +16,7 @@ import {
   Search,
   Database
 } from 'lucide-react';
-import PageTop, { words } from './PageTop';
+import PageTop, { More, words } from './PageTop';
 import { api } from '../api';
 
 const PRESET_QUERIES = [
@@ -123,7 +123,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
           {/* Interactive SVG Node-Link Knowledge Graph Canvas */}
           <div style={{
             flex: 1,
-            minHeight: '440px',
+            minHeight: 0,
             position: 'relative',
             background: 'radial-gradient(circle at 50% 50%, rgba(13, 148, 136, 0.08) 0%, transparent 70%)',
             borderRadius: '8px',
@@ -296,9 +296,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
             {/* Clickable Citations */}
             {result?.citations && result.citations.length > 0 && (
               <div style={{ marginTop: '20px' }}>
-                <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: '8px' }}>
-                  Open the records it used
-                </div>
+                <More title={`Open the ${result.citations.length} records it used`}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {result.citations.map((c, idx) => (
                     <button
@@ -324,6 +322,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId: p
                     </button>
                   ))}
                 </div>
+                </More>
               </div>
             )}
           </div>

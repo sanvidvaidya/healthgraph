@@ -16,7 +16,7 @@ import {
   Layers,
   ChevronRight
 } from 'lucide-react';
-import PageTop from './PageTop';
+import PageTop, { More } from './PageTop';
 import { api } from '../api';
 
 export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setSelectedPatientId }) {
@@ -138,19 +138,19 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
       )}
 
       {/* Interactive Controls & High Opportunity Cohort Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(340px, 1fr) minmax(360px, 1.4fr)', gap: '20px' }}>
-        {/* Left Column: Contract Parameters Workbench */}
+      {/* Contract Parameters Workbench */}
         <div style={{
           background: '#FFF',
           borderRadius: '12px',
           border: '1px solid var(--border-medium)',
           padding: '24px',
           boxShadow: '0 4px 20px rgba(15,23,42,0.04)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px'
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '20px 32px',
+          marginBottom: '28px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', gridColumn: '1 / -1' }}>
             <Sliders size={18} color="#0F766E" />
             <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
               Change the example
@@ -278,7 +278,8 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
           </div>
         </div>
 
-        {/* Right Column: High-Opportunity Patient Attribution Roster */}
+        <More title="Sample patients with something overdue">
+        {/* High-Opportunity Patient Attribution Roster */}
         <div style={{
           background: '#FFF',
           borderRadius: '12px',
@@ -395,7 +396,7 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
             ))}
           </div>
         </div>
-      </div>
+        </More>
       </div>
     </>
   );

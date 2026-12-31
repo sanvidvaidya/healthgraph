@@ -61,3 +61,30 @@ def test_the_build_page_types_in_no_counts_and_reports_the_real_status():
 def test_signing_an_order_does_not_claim_to_send_it():
     page = source("components", "EhrSimulator.jsx")
     assert "Transmitted" not in page and "DR-REED" not in page
+
+
+def test_connecting_a_hospital_uses_the_practice_sign_in():
+    """The button sent an invented code to a real server, so it always failed, and the
+    last step would have swapped every sample patient for whatever came back."""
+    import base64
+    import hashlib
+
+    from starlette.testclient import TestClient
+
+    from healthgraph.app import app
+
+    page = source("components", "SmartOnFhir.jsx")
+    assert "api.signInToPractice" in page and "ingestSmartPatient" not in page
+    client = TestClient(app)
+    verifier = "v" * 64
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    ask = {"launch": "PAT-THORNE-02", "code_challenge": challenge}
+    code = client.get("/oauth/authorize", params=ask).json()["code"]
+    assert client.post("/oauth/token", json={"code": code, "code_verifier": "wrong"}).status_code == 400
+    token = client.post("/oauth/token", json={"code": code, "code_verifier": verifier}).json()
+    assert token["patient"] == "PAT-THORNE-02" and token["access_token"]
+
+
+@pytest.mark.parametrize("name", list(PAGES.values()) + ["PatientDossier", "WhatIfPanel"])
+def test_no_purple_or_blue_tokens(name):
+    assert not re.findall(r"var\(--(?:indigo|azure|purple)", source("components", f"{name}.jsx"))
