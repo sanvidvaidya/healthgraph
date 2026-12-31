@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Header from './components/Header';
+import Intro from './components/Intro';
 import HomeNarrative from './components/HomeNarrative';
 import InteropLab from './components/InteropLab';
 import PatientDossier from './components/PatientDossier';
@@ -105,6 +106,7 @@ export default function App() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--canvas-bg)' }}>
+      <Intro />
       {/* Sticky Top Header Instrument */}
       <Header
         currentTab={currentTab}

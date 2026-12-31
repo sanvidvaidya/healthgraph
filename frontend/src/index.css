@@ -742,6 +742,25 @@ html.lenis, html.lenis body {
 .hg-header[data-home='true'] nav button:hover, .hg-header[data-home='true'] .hg-tools button:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
 :focus-visible { outline: 2px solid var(--spruce); outline-offset: 2px; }
 
+/* The opening, once per tab: four loose records are joined up, one turns red, then the logo flies to the header. */
+.intro { position: fixed; inset: 0; z-index: 2000; background: #070B0F; color: #F1F6F9; animation: intro-out 0.45s 2s ease-in both; }
+.intro-logo { position: absolute; left: 0; top: 0; white-space: nowrap; animation: intro-fly 0.75s 1.6s cubic-bezier(0.6, 0, 0.15, 1) backwards; }
+.intro svg { fill: #F1F6F9; stroke: #F1F6F9; overflow: visible; }
+.intro path { stroke-dasharray: 1; animation: intro-join 0.6s 0.55s cubic-bezier(0.65, 0, 0.2, 1) backwards; }
+.intro circle { animation: intro-gather 0.65s 0.1s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.intro circle:nth-of-type(1) { --x: -9px; --y: -5px; }
+.intro circle:nth-of-type(2) { --x: -5px; --y: 8px; }
+.intro circle:nth-of-type(3) { --x: 6px; --y: -8px; }
+.intro circle:nth-of-type(4) { --x: 10px; --y: 4px; }
+.intro .hg-hot { fill: #F87171; animation: intro-gather 0.65s 0.1s cubic-bezier(0.22, 1, 0.36, 1) backwards, intro-alert 0.25s 1.15s backwards; }
+.intro-word { animation: intro-wipe 0.55s 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes intro-out { from { background: #070B0F; } to { background: transparent; } }
+@keyframes intro-fly { from { transform: var(--from); } }
+@keyframes intro-join { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } }
+@keyframes intro-gather { from { transform: translate(var(--x), var(--y)); opacity: 0; } }
+@keyframes intro-alert { from { fill: #F1F6F9; } }
+@keyframes intro-wipe { from { clip-path: inset(0 100% 0 0); transform: translateX(-8px); } to { clip-path: inset(0 -5% 0 0); } }
+
 /* The scroll story */
 .story-track { position: relative; background: #070B0F; }
 .story-view { position: sticky; top: 0; width: 100%; height: 100vh; overflow: hidden; background: radial-gradient(circle at 50% 42%, #0E2A2C 0%, #070B0F 70%); color: #F1F6F9; }
@@ -755,7 +774,7 @@ html.lenis, html.lenis body {
 .story-explore input { width: 120px; accent-color: #2DD4BF; }
 
 .story-hero { position: absolute; top: 9%; left: 0; right: 0; margin: 0 auto; max-width: 900px; padding: 0 24px; text-align: center; z-index: 30; }
-.story-hero h1 { font-size: clamp(34px, min(5vw, 7.4vh), 66px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.04; text-wrap: balance; }
+.story-hero h1 { font-size: clamp(34px, min(4.6vw, 7.4vh), 62px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.04; text-wrap: balance; }
 .story-hero p { margin: 20px auto 0; max-width: 620px; font-size: 18px; line-height: 1.55; color: #B4C3CE; text-wrap: pretty; }
 .story-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 26px 0 16px; }
 .story-actions button { padding: 13px 22px; border-radius: 8px; font-size: 16px; font-weight: 600; }

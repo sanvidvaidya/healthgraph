@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search, Upload } from 'lucide-react';
+import { Mark } from './Intro';
 
 // Every screen, grouped by the question it answers. ?tab= links still reach each one.
 export const SECTIONS = [
@@ -17,10 +18,7 @@ export default function Header({ currentTab, setCurrentTab, selectedPatientId, s
     <header className="hg-header" data-home={!section}>
       <div className="hg-bar">
         <button className="hg-brand" onClick={() => go('narrative')} aria-label="HealthGraph, home">
-          <svg viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M6 7v14M22 7v14M6 14h16" />
-            <circle cx="6" cy="6" r="4" /><circle cx="6" cy="22" r="4" /><circle cx="22" cy="6" r="4" /><circle cx="22" cy="22" r="4" className="hg-hot" />
-          </svg>
+          <Mark />
           HealthGraph
         </button>
         <nav aria-label="Main">
