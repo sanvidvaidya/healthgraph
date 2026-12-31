@@ -108,7 +108,7 @@ export default function CommandPalette({
     {
       category: 'Interoperability & Genomic Engines',
       id: 'tool-pgx',
-      title: 'Pharmacogenomics & CPIC Precision Dosing',
+      title: 'Check an order against genes',
       subtitle: 'CYP2C19/CYP2D6 variant interpretation and point-of-care pre-order checks',
       icon: Dna,
       action: () => {
@@ -153,8 +153,8 @@ export default function CommandPalette({
     {
       category: 'Clinical Workspaces',
       id: 'tool-copilot',
-      title: 'Deterministic Graph-RAG Clinical Copilot',
-      subtitle: 'Zero-hallucination causal reasoning across the multi-directed FHIR knowledge graph',
+      title: 'Ask the record',
+      subtitle: 'Fixed questions answered from the linked records',
       icon: Sparkles,
       action: () => {
         setCurrentTab('copilot');
@@ -197,7 +197,7 @@ export default function CommandPalette({
     {
       category: 'Clinical Workspaces',
       id: 'tool-dossier',
-      title: 'Longitudinal Patient Dossier',
+      title: 'Patient record',
       subtitle: 'Chronological event stream, self-drawing biomarker sparklines, and clinical decision support',
       icon: Activity,
       action: () => {

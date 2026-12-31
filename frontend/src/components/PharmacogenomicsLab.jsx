@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import WhatIfPanel from './WhatIfPanel';
+import WhyStopped from './WhyStopped';
 
 export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01', onSelectResource, setCurrentTab }) {
   const [patientId, setPatientId] = useState(selectedPatientId);
@@ -32,14 +33,6 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
   const [selectedDrug, setSelectedDrug] = useState('Clopidogrel (Plavix)');
   const [preOrderResult, setPreOrderResult] = useState(null);
   const [isChecking, setIsChecking] = useState(false);
-
-  // Every patient in the loaded bundle, so the lab never offers a patient that is not there.
-  const [cohort, setCohort] = useState([selectedPatientId]);
-  useEffect(() => {
-    api.getPatients()
-      .then(list => setCohort((list || []).map(p => p.id).filter(Boolean)))
-      .catch(() => {});
-  }, []);
 
   const testMedications = [
     { name: 'Clopidogrel (Plavix)', category: 'Antiplatelet', geneTarget: 'CYP2C19' },
@@ -99,38 +92,6 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
         borderBottom: '1px solid var(--border-hairline)' 
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              background: 'var(--purple-light)',
-              color: 'var(--purple)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 600
-            }}>
-              <Dna size={12} />
-              CPIC Level A Precision Dosing Protocol
-            </span>
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              background: 'var(--spruce-light)',
-              color: 'var(--spruce)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 600
-            }}>
-              <FlaskConical size={12} />
-              FDA Pharmacogenomic Biomarker Table Aligned
-            </span>
-          </div>
           <h1 style={{ 
             fontFamily: 'var(--font-sans)', 
             fontSize: '24px', 
@@ -138,7 +99,7 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
             letterSpacing: '-0.03em', 
             margin: 0 
           }}>
-            Pharmacogenomics (PGx) CPIC Precision Dosing
+            Check an order against the patient's genes
           </h1>
           <p style={{ 
             margin: '6px 0 0', 
@@ -147,7 +108,7 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
             maxWidth: '820px',
             lineHeight: 1.5 
           }}>
-            Evaluates individual patient genomic variants (star alleles, diplotypes, metabolizer phenotypes) against CPIC Level A/B guidelines. Detects hazardous gene-drug contraindications and generates point-of-care precision dosage adjustments before order signature.
+            Pick a medicine. HealthGraph looks up the patient's gene results and applies the published CPIC rules before anything is signed.
           </p>
         </div>
 
@@ -160,9 +121,9 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
           border: '1px solid var(--border-hairline)'
         }}>
           {[
-            { id: 'preorder', label: 'Pre-Order CDS' },
-            { id: 'profile', label: 'Patient Genomic Profile' },
-            { id: 'guidelines', label: 'CPIC Rules Catalog' }
+            { id: 'preorder', label: 'Check an order' },
+            { id: 'profile', label: 'Gene results' },
+            { id: 'guidelines', label: 'The rules' }
           ].map(tab => (
             <button
               key={tab.id}
@@ -220,41 +181,9 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>Switch Cohort:</span>
-          {cohort.map(pid => (
-            <button
-              key={pid}
-              onClick={() => {
-                setPatientId(pid);
-              }}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '4px',
-                border: `1px solid ${patientId === pid ? 'var(--spruce)' : 'var(--border-hairline)'}`,
-                background: patientId === pid ? 'var(--spruce-light)' : 'transparent',
-                color: patientId === pid ? 'var(--spruce-hover)' : 'var(--ink-secondary)',
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              {pid.replace('PAT-', '')}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Tab 1: Point-of-Care Pre-Order Verification */}
-      {activeTab === 'preorder' && (
-        <WhatIfPanel
-          patientId={patientId}
-          patientName={patientProfile?.patientName}
-          onChanged={() => loadPgxData(patientId)}
-        />
-      )}
-
       {activeTab === 'preorder' && (
         <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px' }}>
           {/* Drug Selection Panel */}
@@ -396,6 +325,8 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
                   </span>
                 </div>
 
+                <WhyStopped result={preOrderResult} />
+
                 {/* Clinical Risk Summary */}
                 <div style={{
                   background: 'var(--canvas-bg)',
@@ -522,6 +453,14 @@ export default function PharmacogenomicsLab({ selectedPatientId = 'PAT-VANCE-01'
             )}
           </div>
         </div>
+      )}
+
+      {activeTab === 'preorder' && (
+        <div style={{ marginTop: 24 }}><WhatIfPanel
+          patientId={patientId}
+          patientName={patientProfile?.patientName}
+          onChanged={() => loadPgxData(patientId)}
+        /></div>
       )}
 
       {/* Tab 2: Patient Genomic Profile */}

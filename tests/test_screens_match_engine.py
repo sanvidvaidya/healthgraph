@@ -145,3 +145,34 @@ def test_quality_and_provenance_screens_read_fields_the_engine_sends():
     record = next(s["provenanceRecord"] for s in stages if "provenanceRecord" in s)
     fields = set(re.findall(r"\{prov\.(\w+) \|\|", source("ResourceInspector.jsx")))
     assert fields and fields <= set(record), fields - set(record)
+
+
+def test_home_story_tells_the_truth_about_the_sample_patient():
+    """The scroll story shows Eleanor's values before the engine has loaded, so
+    each one is held to what the engine answers."""
+    from starlette.testclient import TestClient
+    from healthgraph.app import app
+
+    with open(os.path.join(BASE_DIR, "frontend", "src", "story.json"), encoding="utf-8") as handle:
+        story = json.load(handle)
+    client = TestClient(app)
+    check = client.post(
+        "/api/pgx/pre-order-check", json={"patient_id": story["patientId"], "drug_name": story["order"]}
+    ).json()
+    assert check["allowOrder"] is False
+    for field in ("gene", "diplotype", "phenotype"):
+        assert check["alert"][field] == story[field]
+    offered = check["alert"]["alternativeMedications"]
+    assert len(offered) == len(story["alternatives"])
+    assert all(real.startswith(shown) for real, shown in zip(offered, story["alternatives"]))
+
+    record = client.get(f"/api/patient/{story['patientId']}/dossier").json()
+    assert record["patient"]["birthDate"].startswith(str(story["birthYear"]))
+    kidney = next(v for k, v in record["timeline"]["series"].items() if "Glomerular" in k)
+    assert kidney[-1]["value"] == story["egfr"]
+    orders = [e["title"] for e in record["timeline"]["events"] if e["resourceType"] == "MedicationRequest"]
+    assert len(orders) == len(story["medicines"])
+    assert all(any(m in title for title in orders) for m in story["medicines"])
+
+    links = client.get("/api/quality/audit").json()["dimensions"]["referentialIntegrity"]
+    assert (links["resolvedReferences"], links["totalReferences"]) == (story["linksWorking"], story["linksTotal"])

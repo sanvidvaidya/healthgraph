@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 
-export default function PatientDossier({ patientId, setPatientId, patients, onSelectResource, setCurrentTab, userPerspective = 'clinician' }) {
+import PatientTimeline from './PatientTimeline';
+
+export default function PatientDossier({ patientId, setPatientId, patients, onSelectResource, setCurrentTab }) {
   const [dossier, setDossier] = useState(null);
   const [cdsData, setCdsData] = useState(null);
   const [priorAuthData, setPriorAuthData] = useState(null);
@@ -152,55 +154,6 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 20px 80px' }}>
-      {/* Cohort Subject Switcher - Sleek Open Ribbon */}
-      <div style={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        gap: '6px', 
-        overflowX: 'auto',
-        borderBottom: '1px solid var(--border-hairline)',
-        paddingBottom: '14px',
-        marginBottom: '28px'
-      }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', marginRight: '6px', letterSpacing: '0.04em' }}>
-          Cohort Subjects:
-        </span>
-        {patients.map((p) => {
-          const isSelected = p.id === patientId;
-          return (
-            <button
-              key={p.id}
-              onClick={() => setPatientId(p.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '4px 10px',
-                borderRadius: '4px',
-                background: isSelected ? 'var(--spruce)' : 'var(--surface-white)',
-                color: isSelected ? '#FFFFFF' : 'var(--ink-secondary)',
-                border: isSelected ? '1px solid var(--spruce)' : '1px solid var(--border-medium)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                fontWeight: isSelected ? 600 : 500,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span style={{
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                background: isSelected ? '#FFFFFF' : 'var(--border-strong)'
-              }} />
-              <span>{p.name}</span>
-              <span style={{ opacity: isSelected ? 0.85 : 0.5, fontSize: '10px' }}>({p.id})</span>
-            </button>
-          );
-        })}
-      </div>
-
       {/* Patient Profile Header Card */}
       <div style={{
         display: 'flex',
@@ -214,8 +167,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
       }}>
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span className="badge badge-spruce">Longitudinal Patient Dossier</span>
-            <span className="badge badge-real">REAL APPLICATION DATA</span>
+            <span className="badge badge-neutral">Made-up patient</span>
           </div>
 
           <h1 style={{
@@ -479,7 +431,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <Activity size={15} color="var(--spruce)" />
-          <span>Longitudinal Timeline &amp; Biomarkers</span>
+          <span>Timeline</span>
         </button>
 
         <button
@@ -502,7 +454,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <ShieldCheck size={15} color="var(--cyan)" />
-          <span>Prior-Auth &amp; DTR Checklist</span>
+          <span>Insurance checklist</span>
           {priorAuthData && (
             <span style={{
               fontSize: '10px',
@@ -537,7 +489,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <TrendingUp size={15} color="var(--indigo)" />
-          <span>HCC Recapture &amp; HEDIS</span>
+          <span>Risk and care gaps</span>
           {hccData && (
             <span style={{
               fontSize: '10px',
@@ -572,7 +524,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <Pill size={15} color="var(--purple)" />
-          <span>Medication Rec &amp; PDC Adherence</span>
+          <span>Medicines</span>
           {medRecData && (
             <span style={{
               fontSize: '10px',
@@ -607,7 +559,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <FlaskConical size={15} color="var(--spruce)" />
-          <span>Trial Eligibility &amp; Feasibility</span>
+          <span>Clinical trials</span>
           {trialsData && (
             <span style={{
               fontSize: '10px',
@@ -642,7 +594,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <Dna size={15} color="var(--purple)" />
-          <span>PGx &amp; CPIC Dosing</span>
+          <span>Genes</span>
           {pgxData && (
             <span style={{
               fontSize: '10px',
@@ -677,7 +629,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
           }}
         >
           <HeartHandshake size={15} color="var(--emerald)" />
-          <span>SDOH &amp; Z-Codes</span>
+          <span>Living conditions</span>
           {sdohData && (
             <span style={{
               fontSize: '10px',
@@ -696,6 +648,7 @@ export default function PatientDossier({ patientId, setPatientId, patients, onSe
       {/* VIEW 1: Longitudinal Timeline & Biomarkers */}
       {dossierViewMode === 'timeline' && (
         <>
+          <PatientTimeline events={events} series={series} onSelectResource={onSelectResource} />
           {/* Biomarker Trajectories: Self-Drawing Anime.js Sparkline Ribbons */}
           {Object.keys(series).length > 0 && (
             <div ref={sparklineSvgRef} style={{ marginBottom: '44px' }}>

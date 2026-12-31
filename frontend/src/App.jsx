@@ -53,7 +53,6 @@ export default function App() {
   });
   const [isUploaderOpen, setIsUploaderOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [userPerspective, setUserPerspective] = useState('clinician');
 
   // Initial data load
   useEffect(() => {
@@ -113,15 +112,11 @@ export default function App() {
         selectedPatientId={selectedPatientId}
         setSelectedPatientId={setSelectedPatientId}
         patients={patients}
-        stats={stats}
-        onSelectResource={handleSelectResource}
-        userPerspective={userPerspective}
-        setUserPerspective={setUserPerspective}
         onOpenUploader={() => setIsUploaderOpen(true)}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
-      <EngineStatus />
+      <EngineStatus home={currentTab === 'narrative'} />
 
       <EditedRecordBanner />
 
@@ -142,7 +137,6 @@ export default function App() {
                 setCurrentTab={setCurrentTab}
                 setSelectedPatientId={setSelectedPatientId}
                 onSelectResource={handleSelectResource}
-                stats={stats}
               />
             </motion.div>
           )}
@@ -173,7 +167,6 @@ export default function App() {
                 patients={patients}
                 onSelectResource={handleSelectResource}
                 setCurrentTab={setCurrentTab}
-                userPerspective={userPerspective}
               />
             </motion.div>
           )}
@@ -394,8 +387,6 @@ export default function App() {
         setSelectedPatientId={setSelectedPatientId}
         patients={patients}
         onOpenUploader={() => setIsUploaderOpen(true)}
-        userPerspective={userPerspective}
-        setUserPerspective={setUserPerspective}
         onSelectResource={handleSelectResource}
       />
 
@@ -416,22 +407,8 @@ export default function App() {
           flexWrap: 'wrap',
           gap: '16px'
         }}>
-          <div>
-            <div style={{ fontWeight: 700, fontFamily: 'var(--font-sans)', color: 'var(--ink-primary)' }}>
-              HealthGraph Clinical Informatics Laboratory
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
-              HL7 FHIR R4 • Educational Subset • Deterministic Python 3 Core • Starlette ASGI
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-            <span>65 RESOURCES</span>
-            <span style={{ color: 'var(--border-medium)' }}>•</span>
-            <span>5 SYNTHETIC COHORTS</span>
-            <span style={{ color: 'var(--border-medium)' }}>•</span>
-            <span style={{ color: 'var(--emerald)' }}>98.0% REFERENTIAL RESOLUTION</span>
-          </div>
+          <div>HealthGraph is a working prototype. Every patient here is made up. It is not for medical use.</div>
+          {stats && <div>{stats.totalResources} records, {stats.patientCount} patients, {stats.danglingReferencesCount} broken link{stats.danglingReferencesCount === 1 ? '' : 's'}</div>}
         </div>
       </footer>
     </div>

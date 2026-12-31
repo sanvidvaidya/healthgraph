@@ -1,0 +1,14 @@
+{
+  "patientId": "PAT-VANCE-01",
+  "name": "Eleanor Vance",
+  "birthYear": 1958,
+  "order": "Clopidogrel (Plavix)",
+  "gene": "CYP2C19",
+  "diplotype": "*2/*2",
+  "phenotype": "Poor Metabolizer",
+  "egfr": 57,
+  "medicines": ["Metformin", "Lisinopril", "Empagliflozin"],
+  "alternatives": ["Ticagrelor", "Prasugrel"],
+  "linksWorking": 148,
+  "linksTotal": 149
+}

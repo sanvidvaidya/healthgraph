@@ -8,7 +8,7 @@ const REPO = 'https://github.com/sanvidvaidya/healthgraph';
  * Thin strip under the header that says where every number on the page
  * comes from: the repository's Python package, running in this tab.
  */
-export default function EngineStatus() {
+export default function EngineStatus({ home }) {
   const [engine, setEngine] = useState({ status: 'idle' });
   const [proofOpen, setProofOpen] = useState(false);
 
@@ -22,13 +22,16 @@ export default function EngineStatus() {
     display: 'flex',
     alignItems: 'center',
     gap: 10,
-    flexWrap: 'wrap',
-    padding: '8px 24px',
-    fontFamily: 'var(--font-mono)',
-    fontSize: 12,
+    padding: '5px 20px',
+    fontSize: 13,
     lineHeight: 1.5,
-    borderBottom: '1px solid var(--border-hairline)',
+    // One fixed height, so the page below never jumps when the engine is ready.
+    minHeight: 38,
+    borderBottom: `1px solid ${home ? 'rgba(255,255,255,0.08)' : 'var(--border-hairline)'}`,
+    background: home ? '#0A1016' : 'var(--surface-white)',
+    color: home ? '#A9B8C4' : 'var(--ink-secondary)',
   };
+  const text = { flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
   if (engine.status === 'error') {
     return (
@@ -46,12 +49,9 @@ export default function EngineStatus() {
 
   if (engine.status !== 'ready') {
     return (
-      <div role="status" aria-live="polite" style={{ ...bar, background: 'var(--amber-light)', color: 'var(--ink-primary)' }}>
+      <div role="status" aria-live="polite" style={bar} title={engine.stage || ''}>
         <Loader2 size={14} className="hg-spin" aria-hidden />
-        <span style={{ flex: '1 1 260px', minWidth: 0 }}>
-          Starting the HealthGraph Python engine in your browser{engine.stage ? ` · ${engine.stage}` : ''}. The first
-          visit downloads about 10 MB; after that your browser caches it.
-        </span>
+        <span style={text}>Starting the engine in your browser. The first visit downloads about 10 MB.</span>
       </div>
     );
   }
@@ -71,15 +71,11 @@ export default function EngineStatus() {
   const digest = info.manifest?.sourceDigest?.slice(0, 12);
   return (
     <>
-      <div role="status" style={{ ...bar, background: 'var(--spruce-light)', color: 'var(--ink-primary)' }}>
-        <Cpu size={14} aria-hidden style={{ color: 'var(--spruce)', flexShrink: 0 }} />
-        <span style={{ flex: '1 1 260px', minWidth: 0 }}>
-          Python {info.pythonVersion} is running this repository's <code>healthgraph</code> code in your browser tab.
-          No server. Every figure is computed from the loaded records. Started in {(info.bootMs / 1000).toFixed(1)} s · synthetic data,{' '}
-          {info.manifest?.cohort?.patients} patients.
-        </span>
-        <button type="button" onClick={() => setProofOpen(true)} style={linkBtn('var(--spruce)')}>
-          <ShieldCheck size={13} aria-hidden /> Verify source {digest}
+      <div role="status" style={bar}>
+        <Cpu size={14} aria-hidden style={{ color: home ? '#2DD4BF' : 'var(--spruce)', flexShrink: 0 }} />
+        <span style={text}>Running in your browser. Every answer is worked out from {info.manifest?.cohort?.patients} made-up patients.</span>
+        <button type="button" onClick={() => setProofOpen(true)} title={`Source ${digest}`} style={linkBtn(home ? '#2DD4BF' : 'var(--spruce)')}>
+          <ShieldCheck size={13} aria-hidden /> Check the code
         </button>
       </div>
       {proofOpen && <ProofDialog info={info} onClose={() => setProofOpen(false)} />}
