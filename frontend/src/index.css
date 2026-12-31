@@ -175,7 +175,7 @@ code, pre, pre *, textarea, .mono {
   align-items: center;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   padding: 2px 7px;
   border-radius: 4px;
@@ -223,14 +223,14 @@ code, pre, pre *, textarea, .mono {
   background: rgba(13, 148, 136, 0.08);
   color: var(--spruce);
   border: 1px solid rgba(13, 148, 136, 0.25);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .badge-conceptual {
   background: rgba(99, 102, 241, 0.08);
   color: var(--indigo);
   border: 1px dashed rgba(99, 102, 241, 0.3);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 /* Emil Kowalski Button Press & Interaction Discipline */
@@ -267,14 +267,13 @@ button:focus-visible, a:focus-visible {
 .open-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .open-table th {
   text-align: left;
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
+  font-size: 13px;
   color: var(--ink-muted);
   padding: 10px 16px;
   border-bottom: 1px solid var(--border-medium);
@@ -480,7 +479,7 @@ button:focus-visible, a:focus-visible {
 
 .apple-chapter-pill {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   padding: 4px 10px;
   border-radius: 9999px;
@@ -585,7 +584,7 @@ html.lenis, html.lenis body {
   gap: 8px;
   padding: 6px 14px;
   border-radius: 9999px;
-  font-size: 11px;
+  font-size: 13px;
   font-family: var(--font-mono);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -618,7 +617,7 @@ html.lenis, html.lenis body {
   color: #E2E8F0;
   padding: 6px 12px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -798,10 +797,10 @@ html.lenis, html.lenis body {
 .story-lines svg { width: 100%; height: 100%; overflow: visible; }
 .story-lines path { fill: none; stroke-width: 2; }
 .story-plate { position: absolute; inset: 0; width: 100%; padding: 10px 18px; display: flex; flex-direction: column; justify-content: center; text-align: left; color: #F1F6F9; background: #0E161D; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; backdrop-filter: none; -webkit-backdrop-filter: none; transition: none; }
-.story-plate-top { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 600; color: #9DB3B8; }
+.story-plate-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; color: #9DB3B8; }
 .story-plate-top span:first-child { color: #86F2DE; }
 .story-plate-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.story-plate-note { font-size: 12.5px; color: #A9B8C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-plate-note { font-size: 13px; color: #A9B8C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .story-stop { position: absolute; right: 16px; bottom: 12px; padding: 5px 12px; border-radius: 6px; background: #F87171; color: #2A070B; font-size: 15px; font-weight: 700; }
 
 .story-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 24px 70px; text-align: center; z-index: 35; }
@@ -835,7 +834,7 @@ html.lenis, html.lenis body {
 .tl-bar-text { font-size: 13px; fill: var(--ink-primary); }
 .tl-visit { cursor: pointer; outline-offset: -2px; }
 .tl-visit line { stroke: var(--border-medium); }
-.tl-visit text { font-size: 12.5px; fill: var(--ink-muted); }
+.tl-visit text { font-size: 13px; fill: var(--ink-muted); }
 .tl-visit:hover line { stroke: var(--ink-secondary); }
 .tl-visit[data-on='true'] line { stroke: var(--ink-primary); stroke-width: 2; }
 .tl-visit[data-on='true'] text { fill: var(--ink-primary); font-weight: 700; }
@@ -948,6 +947,23 @@ main [style*="text-transform: uppercase"] { text-transform: none !important; let
 .rec-matters [data-urgent='true'] dt { position: relative; padding-left: 18px; }
 .rec-matters [data-urgent='true'] dt::before { content: ''; position: absolute; left: 0; top: 0.5em; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); }
 .rec-matters dd { margin: 0; color: var(--ink-secondary); }
+/* The other inner pages: the same top, then the page's own tools. */
+.page-top { padding-bottom: 40px; }
+.page-top p { max-width: 72ch; }
+.page-top p.page-note { font-size: 15px; margin-top: 18px; }
+.page-top input[type='number'] { font: inherit; font-size: 15px; width: 130px; padding: 10px 12px; border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 8px; background: #0B2A30; color: #F1F6F9; }
+.page-top .rec-orders { align-items: center; }
+.page-top .rec-orders button:disabled { opacity: 0.55; cursor: default; }
+.page-top .rec-orders .page-go { background: #86F2DE; border-color: #86F2DE; color: #071B21; font-weight: 600; }
+.page-top .rec-orders .page-go:hover { background: #A9F7E8; }
+.page-top label { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #B9CDD0; }
+.page-body { padding-top: 40px; padding-bottom: 72px; }
+.more { border-top: 1px solid var(--border-medium); }
+.more:last-of-type { border-bottom: 1px solid var(--border-medium); }
+.more > summary { padding: 16px 0; font-size: 17px; font-weight: 600; cursor: pointer; }
+.more > div { padding: 4px 0 24px; }
+.raw { margin: 0; padding: 18px; max-height: 420px; overflow: auto; border-radius: 8px; background: #071B21; color: #CFE6E4; font-family: var(--font-code); font-size: 13px; line-height: 1.55; }
+
 /* Check an order */
 .rec-orders select { font: inherit; font-size: 15px; padding: 10px 12px; border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 8px; background: #0B2A30; color: #F1F6F9; cursor: pointer; }
 .ord-text { min-height: 3em; max-width: 70ch; }
@@ -1034,6 +1050,7 @@ main [style*="text-transform: uppercase"] { text-transform: none !important; let
 @keyframes rec-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (max-width: 768px) {
   main > div:has(> .rec-band) { padding: 0 !important; }
+  .page-body { padding-top: 28px; }
   .rec-wrap { padding: 0 18px; }
   .rec-chain[data-count='3'] strong { min-height: 0; }
   .rec-band { padding: 28px 0 112px; }

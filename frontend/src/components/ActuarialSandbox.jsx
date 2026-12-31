@@ -16,6 +16,7 @@ import {
   Layers,
   ChevronRight
 } from 'lucide-react';
+import PageTop from './PageTop';
 import { api } from '../api';
 
 export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setSelectedPatientId }) {
@@ -60,84 +61,11 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
   };
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 20px', fontFamily: 'var(--font-sans)' }}>
-      {/* Header Deck */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px',
-        marginBottom: '20px',
-        padding: '16px 20px',
-        borderRadius: '12px',
-        background: 'rgba(255,255,255,0.85)',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid var(--border-medium)',
-        boxShadow: '0 4px 20px rgba(15,23,42,0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #D97706, #B45309)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#FFF',
-            boxShadow: '0 0 20px rgba(217, 119, 6, 0.35)'
-          }}>
-            <TrendingUp size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--ink-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-                Value-Based Care (VBC) Actuarial Shared Savings & Risk Sandbox
-              </h1>
-              <span style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono)',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                background: 'rgba(217, 119, 6, 0.12)',
-                color: '#D97706',
-                border: '1px solid rgba(217, 119, 6, 0.3)',
-                fontWeight: 600
-              }}>
-                Two-Sided Risk Corridor Modeling
-              </span>
-            </div>
-            <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Models how closing clinical data quality gaps, recapturing CMS-HCC V28 conditions, and raising Star ratings translates into bottom-line shared savings.
-            </p>
-          </div>
-        </div>
-
-        {/* Live Cost of Inaction Ticker */}
-        {fin && (
-          <div style={{
-            background: 'rgba(225, 29, 72, 0.08)',
-            border: '1px solid rgba(225, 29, 72, 0.25)',
-            padding: '8px 16px',
-            borderRadius: '8px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px'
-          }}>
-            <Zap size={16} color="#E11D48" />
-            <div>
-              <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#E11D48', fontWeight: 700 }}>
-                DAILY COST OF INACTION
-              </div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#BE123C', fontFamily: 'var(--font-mono)' }}>
-                {formatCurrency(fin.dailyCostOfInaction)} / day
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
+    <>
+      <PageTop tab="actuarial" lead="An example only. The money below comes from the sliders, not from real patients, contracts or payments.">
+        <p className="page-note">Some US insurers share the savings with a hospital group that keeps patients healthier. Move a slider to see how that could add up.</p>
+      </PageTop>
+      <div className="rec-wrap page-body">
       {/* Primary KPI Cards */}
       {fin && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '24px' }}>
@@ -150,38 +78,38 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
             boxShadow: '0 4px 16px rgba(16, 185, 129, 0.08)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>
-                NET SHARED SAVINGS PAYOUT
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>
+                Example payout
               </span>
               <DollarSign size={16} color="#059669" />
             </div>
             <div style={{ fontSize: '26px', fontWeight: 800, color: '#047857', fontFamily: 'var(--font-mono)', letterSpacing: '-0.02em' }}>
               {formatCurrency(fin.netSharedSavingsPayout)}
             </div>
-            <div style={{ fontSize: '12px', color: '#065F46', marginTop: '4px' }}>
-              Check payable to provider organization (Savings: {fin.savingsPercentage}%)
+            <div style={{ fontSize: '14px', color: '#065F46', marginTop: '4px' }}>
+              The group's share of the example savings ({fin.savingsPercentage}% saved)
             </div>
           </div>
 
           {/* Downside Penalty Avoidance */}
           <div style={{
-            background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.08), rgba(37, 99, 235, 0.04))',
+            background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.08), rgba(37, 99, 235, 0.04))',
             borderRadius: '12px',
-            border: '1px solid rgba(59, 130, 246, 0.3)',
+            border: '1px solid rgba(13, 148, 136, 0.3)',
             padding: '20px',
-            boxShadow: '0 4px 16px rgba(59, 130, 246, 0.08)'
+            boxShadow: '0 4px 16px rgba(13, 148, 136, 0.08)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#2563EB', textTransform: 'uppercase' }}>
-                DOWNSIDE PENALTY AVOIDED
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#0F766E' }}>
+                Example penalty avoided
               </span>
-              <ShieldCheck size={16} color="#2563EB" />
+              <ShieldCheck size={16} color="#0F766E" />
             </div>
-            <div style={{ fontSize: '26px', fontWeight: 800, color: '#1D4ED8', fontFamily: 'var(--font-mono)', letterSpacing: '-0.02em' }}>
+            <div style={{ fontSize: '26px', fontWeight: 800, color: '#0F766E', fontFamily: 'var(--font-mono)', letterSpacing: '-0.02em' }}>
               {formatCurrency(fin.downsidePenaltyAvoided)}
             </div>
-            <div style={{ fontSize: '12px', color: '#1E40AF', marginTop: '4px' }}>
-              Corridor loss protection under 2-sided contract terms
+            <div style={{ fontSize: '14px', color: '#0F766E', marginTop: '4px' }}>
+              What the group would owe if it had overspent
             </div>
           </div>
 
@@ -194,16 +122,16 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
             boxShadow: '0 4px 16px rgba(15,23,42,0.04)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
-                RISK-ADJUSTED BENCHMARK
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)' }}>
+                Example budget
               </span>
               <Activity size={16} color="var(--ink-muted)" />
             </div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--ink-primary)', fontFamily: 'var(--font-mono)' }}>
               {formatCurrency(fin.adjustedBenchmark)}
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
-              Actual: {formatCurrency(fin.actualSpending)} (Gross Savings: {formatCurrency(fin.grossSavings)})
+            <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
+              Spent: {formatCurrency(fin.actualSpending)}. Saved: {formatCurrency(fin.grossSavings)}.
             </div>
           </div>
         </div>
@@ -223,16 +151,16 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
           gap: '20px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Sliders size={18} color="#D97706" />
-            <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
-              Contract Parameters & Clinical Levers
+            <Sliders size={18} color="#0F766E" />
+            <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
+              Change the example
             </h3>
           </div>
 
           {/* Contract Model Switcher */}
           <div>
-            <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ink-secondary)', display: 'block', marginBottom: '6px' }}>
-              Value-Based Risk Track:
+            <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink-secondary)', display: 'block', marginBottom: '6px' }}>
+              Type of contract
             </label>
             <select
               value={contractType}
@@ -243,23 +171,23 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
                 borderRadius: '8px',
                 border: '1px solid var(--border-medium)',
                 background: 'var(--canvas-bg)',
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 600,
                 color: 'var(--ink-primary)'
               }}
             >
-              <option value="mssp_enhanced">CMS MSSP Enhanced (75% Upside / 40% Downside)</option>
-              <option value="mssp_basic_e">CMS MSSP Basic Track E (50% Upside / 30% Downside)</option>
-              <option value="ma_full_risk">Medicare Advantage Full Capitation (85% MLR Target)</option>
+              <option value="mssp_enhanced">Medicare, higher risk (keeps 75%, owes 40%)</option>
+              <option value="mssp_basic_e">Medicare, lower risk (keeps 50%, owes 30%)</option>
+              <option value="ma_full_risk">Medicare Advantage, full risk</option>
             </select>
           </div>
 
           {/* Slider 1: Attributed Lives */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
-              <span style={{ color: 'var(--ink-secondary)' }}>Attributed Lives:</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginBottom: '6px' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Patients in the group</span>
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                {attributedLives.toLocaleString()} members
+                {attributedLives.toLocaleString()}
               </span>
             </div>
             <input
@@ -275,10 +203,10 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
 
           {/* Slider 2: Baseline PMPM */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
-              <span style={{ color: 'var(--ink-secondary)' }}>Baseline Benchmark PMPM:</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginBottom: '6px' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Budget for each patient</span>
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                ${benchmarkPmpm} / member / month
+                ${benchmarkPmpm} a month
               </span>
             </div>
             <input
@@ -294,10 +222,10 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
 
           {/* Slider 3: HCC Recapture Lift */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
-              <span style={{ color: 'var(--ink-secondary)' }}>HCC Recapture Coding Lift (RAF):</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginBottom: '6px' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Better recording of long-term illness</span>
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>
-                +{hccRecaptureLift.toFixed(2)} RAF Delta
+                +{hccRecaptureLift.toFixed(2)} risk score
               </span>
             </div>
             <input
@@ -313,10 +241,10 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
 
           {/* Slider 4: HEDIS Star Rating */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
-              <span style={{ color: 'var(--ink-secondary)' }}>HEDIS Quality Star Rating:</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#D97706' }}>
-                {hedisStarRating.toFixed(1)} Stars (Multiplier: {fin?.qualityMultiplier * 100}%)
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginBottom: '6px' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Quality rating</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#0F766E' }}>
+                {hedisStarRating.toFixed(1)} stars{fin && ` (counts ${Math.round(fin.qualityMultiplier * 100)}%)`}
               </span>
             </div>
             <input
@@ -332,10 +260,10 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
 
           {/* Slider 5: Avoidable ED Utilization Reduction */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
-              <span style={{ color: 'var(--ink-secondary)' }}>Avoidable ED Reduction Rate:</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#2563EB' }}>
-                {Math.round(edReductionPct * 100)}% Avoided
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginBottom: '6px' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Fewer avoidable emergency visits</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#0F766E' }}>
+                {Math.round(edReductionPct * 100)}% fewer
               </span>
             </div>
             <input
@@ -363,22 +291,19 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Users size={18} color="#4F46E5" />
-              <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
-                Attributed Member Opportunity Roster
+              <Users size={18} color="#0F766E" />
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
+                Sample patients with something overdue
               </h3>
             </div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-              Top Cohort Actionable Leads
-            </span>
           </div>
 
-          <p style={{ fontSize: '12px', color: 'var(--ink-secondary)', margin: 0 }}>
-            Patients with an open HEDIS gap or a chronic HCC condition not documented this year.
+          <p style={{ fontSize: '14px', color: 'var(--ink-secondary)', margin: 0 }}>
+            They have a check that's due, or a long-term illness not recorded this year.
             {simulation?.rosterNote && ` ${simulation.rosterNote}`}
           </p>
           {simulation && !simulation.highOpportunityPatients?.length && (
-            <p style={{ fontSize: '12px', color: 'var(--ink-muted)', margin: 0 }}>No patient in the loaded bundle has an open gap.</p>
+            <p style={{ fontSize: '14px', color: 'var(--ink-muted)', margin: 0 }}>No patient in the loaded bundle has an open gap.</p>
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -401,21 +326,21 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
                       width: '32px',
                       height: '32px',
                       borderRadius: '50%',
-                      background: 'rgba(79, 70, 229, 0.12)',
-                      color: '#4F46E5',
+                      background: 'rgba(13, 148, 136, 0.12)',
+                      color: '#0F766E',
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: '12px'
+                      fontSize: '14px'
                     }}>
                       {patient.name.split(' ').map(n => n[0]).join('')}
                     </div>
                     <div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                         {patient.name} (born {patient.birthDate})
                       </div>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                      <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                         {patient.patientId}
                       </div>
                     </div>
@@ -428,13 +353,13 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
                     <span
                       key={i}
                       style={{
-                        fontSize: '10px',
+                        fontSize: '13px',
                         fontFamily: 'var(--font-mono)',
                         padding: '3px 8px',
                         borderRadius: '4px',
                         background: '#FEF3C7',
-                        color: '#B45309',
-                        border: '1px solid rgba(217, 119, 6, 0.2)'
+                        color: '#0F766E',
+                        border: '1px solid rgba(13, 148, 136, 0.2)'
                       }}
                     >
                       {gap}
@@ -457,12 +382,12 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
                       background: '#FFF',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--ink-primary)',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 600,
                       cursor: 'pointer'
                     }}
                   >
-                    <span>Open Patient Dossier</span>
+                    <span>Open the record</span>
                     <ChevronRight size={12} />
                   </button>
                 </div>
@@ -471,6 +396,7 @@ export default function ActuarialSandbox({ onSelectResource, setCurrentTab, setS
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

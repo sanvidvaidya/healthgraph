@@ -1,4 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
+import PageTop from './PageTop';
 import { engineFetch, getEngineState, subscribeEngine } from '../engine/client.js';
 import { 
   Terminal, 
@@ -31,29 +32,29 @@ export default function ArchitectureAndApi() {
   const [activeArchNode, setActiveArchNode] = useState('validator');
 
   const presetEndpoints = [
-    { label: 'CapabilityStatement', url: '/fhir/metadata', desc: 'FHIR R4 Conformance' },
+    { label: 'What the server can do', url: '/fhir/metadata', desc: 'FHIR R4 Conformance' },
     { label: 'Eleanor Vance (Patient)', url: '/fhir/Patient/PAT-VANCE-01', desc: 'Authoritative Patient Record' },
-    { label: 'HbA1c Lab Observations', url: '/fhir/Observation', desc: 'All Ingested Observations' },
-    { label: 'System Statistics', url: '/api/stats', desc: 'Resource Counts & Ingestion Metrics' },
-    { label: 'Quality Audit Findings', url: '/api/quality/audit', desc: 'Integrity Ledger' },
-    { label: '9-Stage Pipeline Payload', url: '/api/interop/pipeline', desc: 'Ingestion Pipeline Data' },
-    { label: 'Curated Terminology', url: '/api/terminology', desc: 'LOINC, SNOMED, RxNorm' },
-    { label: 'Export Synthetic Bundle', url: '/api/bundle/export', desc: 'Full 65-Resource Collection' },
+    { label: 'All results', url: '/fhir/Observation', desc: 'All Ingested Observations' },
+    { label: 'Record counts', url: '/api/stats', desc: 'Resource Counts & Ingestion Metrics' },
+    { label: 'Data quality findings', url: '/api/quality/audit', desc: 'Integrity Ledger' },
+    { label: 'The nine arrival checks', url: '/api/interop/pipeline', desc: 'Ingestion Pipeline Data' },
+    { label: 'The code list', url: '/api/terminology', desc: 'LOINC, SNOMED, RxNorm' },
+    { label: 'All sample records as one file', url: '/api/bundle/export', desc: 'All sample records' },
   ];
 
   const archNodes = {
     generator: {
       id: 'generator',
       name: 'Synthetic Generator',
-      stage: 'STAGE 1: GENERATION',
+      stage: 'Step 1',
       module: 'healthgraph.data.generator',
-      role: 'Generates 65 heterogeneous clinical resources across 5 distinct clinical cohorts (Diabetic, Pediatric Asthma, Geriatric Renal, Oncology, Dangling Anomaly).',
+      role: 'Makes the sample records for five made-up patients, including one with faults planted on purpose.',
       invariants: 'Deterministic seed generation; produces realistic temporal timelines from 2023 through 2025.'
     },
     gateway: {
       id: 'gateway',
       name: 'FHIR Transport Gateway',
-      stage: 'STAGE 2: TRANSPORT',
+      stage: 'Step 2',
       module: 'healthgraph.api.routes',
       role: 'Ingestion gateway parsing raw JSON bundles into domain models and validating application/fhir+json headers.',
       invariants: 'Adheres to HL7 FHIR R4 RESTful API specification and HTTP semantic error conventions.'
@@ -61,7 +62,7 @@ export default function ArchitectureAndApi() {
     validator: {
       id: 'validator',
       name: '3-Layer Validator',
-      stage: 'STAGE 3: AUDITING',
+      stage: 'Step 3',
       module: 'healthgraph.core.validator',
       role: 'Executes Layer 1 (Structural Schema), Layer 2 (Resource Constraints), and Layer 3 (Cross-System Interoperability) validation.',
       invariants: 'Emits structured findings (ERROR, WARNING, INFO); isolates non-fatal schema warnings without breaking transaction integrity.'
@@ -69,7 +70,7 @@ export default function ArchitectureAndApi() {
     resolver: {
       id: 'resolver',
       name: 'Reference Resolver',
-      stage: 'STAGE 4: DEREFERENCING',
+      stage: 'Step 4',
       module: 'healthgraph.core.resolver',
       role: 'Maintains bidirectional graph indexing of forward pointers (subject -> Patient/1) and reverse references.',
       invariants: 'Detects and flags unresolved foreign keys (e.g. Practitioner/PRAC-99999) into verifiable audit findings.'
@@ -77,23 +78,23 @@ export default function ArchitectureAndApi() {
     graph: {
       id: 'graph',
       name: 'MultiDiGraph Engine',
-      stage: 'STAGE 5: TOPOLOGY',
+      stage: 'Step 5',
       module: 'healthgraph.core.graph',
-      role: 'Constructs directed NetworkX multi-graph indexing 65 nodes and 69 typed clinical predicate edges.',
+      role: 'Joins the records into a NetworkX map, with a named link for each reference between them.',
       invariants: 'Calculates in/out degrees, topological centrality, and isolates disconnected components.'
     },
     sqlite: {
       id: 'sqlite',
       name: 'Relational Index Cache',
-      stage: 'STAGE 6: PERSISTENCE',
+      stage: 'Step 6',
       module: 'healthgraph.core.db',
       role: 'Embedded SQLite cache indexing resourceType, patientId, encounterId, and ISO-8601 timestamps.',
-      invariants: 'Enables sub-millisecond multi-attribute queries and rapid cohort filtering.'
+      invariants: 'Finds records by patient, visit, type or date without reading them all.'
     },
     asgi: {
       id: 'asgi',
       name: 'Starlette ASGI Service',
-      stage: 'STAGE 7: SERVING',
+      stage: 'Step 7',
       module: 'healthgraph.app',
       role: 'Asynchronous Python ASGI service serving live FHIR endpoints, SPA static assets, and OpenAPI schemas.',
       invariants: 'Non-blocking I/O with standard middleware; serves both API consumers and UI explorer directly.'
@@ -133,69 +134,22 @@ export default function ArchitectureAndApi() {
   };
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '36px 24px 96px' }}>
-      
-      {/* 1. Header & Live Indicator */}
-      <div style={{ marginBottom: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <span className="badge badge-neutral" style={{ fontSize: '10px', letterSpacing: '0.08em', fontWeight: 600 }}>
-            SYSTEM TOPOLOGY
-          </span>
-          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-            DETERMINISTIC HEALTHCARE ENGINES • STARLETTE ASGI BACKEND
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h1 style={{ 
-              fontFamily: 'var(--font-serif)', 
-              fontSize: '34px', 
-              fontWeight: 400, 
-              letterSpacing: '-0.02em', 
-              color: 'var(--ink-primary)', 
-              lineHeight: 1.15,
-              margin: '0 0 8px 0'
-            }}>
-              System Architecture &amp; Live API Workbench
-            </h1>
-            <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', maxWidth: '840px', margin: 0, lineHeight: 1.5 }}>
-              HealthGraph couples an asynchronous Python Starlette backend with deterministic clinical engines. 
-              Trace data movement across internal subsystems below or dispatch queries against live FHIR R4 and system endpoints.
-            </p>
-          </div>
-
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
-            background: 'var(--surface-recessed)',
-            padding: '8px 14px',
-            borderRadius: '6px',
-            border: '1px solid var(--border-hairline)'
-          }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--emerald)' }} />
-            <span style={{ color: 'var(--ink-muted)' }}>ENDPOINT:</span>
-            <strong style={{ color: 'var(--ink-primary)' }}>
-              {engineMode === 'server' ? window.location.host : engineMode === 'browser' ? 'Python in this browser (Pyodide)' : 'Starting'}
-            </strong>
-          </div>
-        </div>
-      </div>
-
+    <>
+      <PageTop tab="api" lead="The seven parts behind HealthGraph. Pick one to see what it does, or send it a request and read the real answer.">
+        <p className="page-note">Answers come from {engineMode === 'server' ? `the server at ${window.location.host}` : engineMode === 'browser' ? 'Python running in this browser' : 'the engine, which is starting'}.</p>
+      </PageTop>
+      <div className="rec-wrap page-body">
       {/* 2. Spatial Conduit Architecture Machine (Open System Diagram) */}
       <div style={{ marginBottom: '44px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Cpu size={16} color="var(--spruce)" />
             <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: 500, margin: 0, color: 'var(--ink-primary)' }}>
-              Subsystem Pipeline Architecture
+              The parts, in order
             </h2>
           </div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
-            CLICK ANY COMPONENT TO AUDIT INVARIANTS
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
+            Pick a part
           </span>
         </div>
 
@@ -230,16 +184,15 @@ export default function ArchitectureAndApi() {
               >
                 <div style={{ 
                   fontFamily: 'var(--font-mono)', 
-                  fontSize: '8px', 
-                  color: isActive ? 'var(--spruce)' : 'var(--ink-muted)', 
-                  letterSpacing: '0.04em',
+                  fontSize: '13px', 
+                  color: isActive ? 'var(--spruce)' : 'var(--ink-muted)',
                   marginBottom: '4px'
                 }}>
                   {node.stage}
                 </div>
                 <div style={{ 
                   fontWeight: 600, 
-                  fontSize: '11px', 
+                  fontSize: '13px', 
                   lineHeight: 1.3,
                   color: isActive ? 'var(--spruce)' : 'var(--ink-primary)'
                 }}>
@@ -274,29 +227,29 @@ export default function ArchitectureAndApi() {
             display: 'grid',
             gridTemplateColumns: '1.4fr 1fr',
             gap: '24px',
-            fontSize: '12px',
+            fontSize: '14px',
             alignItems: 'center'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                <span className="badge badge-spruce" style={{ fontSize: '10px', fontWeight: 600 }}>
+                <span className="badge badge-spruce" style={{ fontSize: '13px', fontWeight: 600 }}>
                   {archNodes[activeArchNode].name}
                 </span>
-                <code style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
+                <code style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
                   {archNodes[activeArchNode].module}
                 </code>
               </div>
-              <div style={{ color: 'var(--ink-primary)', fontSize: '13px', lineHeight: 1.5, marginTop: '6px' }}>
+              <div style={{ color: 'var(--ink-primary)', fontSize: '15px', lineHeight: 1.5, marginTop: '6px' }}>
                 {archNodes[activeArchNode].role}
               </div>
             </div>
 
             <div style={{ borderLeft: '1px solid var(--border-medium)', paddingLeft: '24px' }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-                ARCHITECTURAL INVARIANT
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)', marginBottom: '4px' }}>
+                What it always does
               </div>
               <div style={{ color: 'var(--ink-secondary)', fontStyle: 'italic', lineHeight: 1.45 }}>
-                "{archNodes[activeArchNode].invariants}"
+                {archNodes[activeArchNode].invariants}
               </div>
             </div>
           </div>
@@ -310,10 +263,10 @@ export default function ArchitectureAndApi() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Terminal size={16} color="var(--spruce)" />
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: 500, margin: 0, color: 'var(--ink-primary)' }}>
-                Live FHIR R4 &amp; System API Console
+                Ask it something
               </h2>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+            <div style={{ fontSize: '14px', color: 'var(--ink-muted)', marginTop: '2px' }}>
               {engineMode === 'server'
                 ? 'Sends real HTTP requests to the server on this origin.'
                 : 'Runs each request through the same route table, in Python in this browser. The curl line targets a local `python app.py`.'}
@@ -335,7 +288,7 @@ export default function ArchitectureAndApi() {
                   background: customEndpoint === ep.url ? 'var(--spruce-light)' : 'var(--surface-recessed)',
                   color: customEndpoint === ep.url ? 'var(--spruce)' : 'var(--ink-secondary)',
                   border: customEndpoint === ep.url ? '1px solid var(--spruce)' : '1px solid var(--border-hairline)',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   fontFamily: 'var(--font-mono)',
                   cursor: 'pointer'
                 }}
@@ -362,7 +315,7 @@ export default function ArchitectureAndApi() {
             padding: '8px 14px',
             border: '1px solid var(--border-dark)'
           }}>
-            <span style={{ color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, marginRight: '12px' }}>
+            <span style={{ color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, marginRight: '12px' }}>
               GET
             </span>
             <input
@@ -376,7 +329,7 @@ export default function ArchitectureAndApi() {
                 outline: 'none',
                 color: '#F3F4F6',
                 fontFamily: 'var(--font-mono)',
-                fontSize: '12px'
+                fontSize: '14px'
               }}
             />
           </div>
@@ -393,14 +346,14 @@ export default function ArchitectureAndApi() {
               background: 'var(--spruce)',
               color: '#FFFFFF',
               fontFamily: 'var(--font-mono)',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 600,
               border: 'none',
               cursor: isLoading ? 'not-allowed' : 'pointer'
             }}
           >
             {isLoading ? <RefreshCw size={13} className="spin" /> : <Play size={13} />}
-            <span>Execute</span>
+            <span>Send</span>
           </button>
         </div>
 
@@ -413,7 +366,7 @@ export default function ArchitectureAndApi() {
           background: 'var(--surface-recessed)',
           borderRadius: '6px',
           border: '1px solid var(--border-hairline)',
-          fontSize: '11px',
+          fontSize: '13px',
           fontFamily: 'var(--font-mono)',
           marginBottom: '12px'
         }}>
@@ -431,11 +384,11 @@ export default function ArchitectureAndApi() {
               border: 'none',
               cursor: 'pointer',
               fontFamily: 'var(--font-mono)',
-              fontSize: '11px'
+              fontSize: '13px'
             }}
           >
             {copied ? <Check size={12} /> : <Copy size={12} />}
-            <span>{copied ? 'Copied' : 'Copy cURL'}</span>
+            <span>{copied ? 'Copied' : 'Copy command'}</span>
           </button>
         </div>
 
@@ -445,14 +398,13 @@ export default function ArchitectureAndApi() {
             display: 'flex',
             alignItems: 'center',
             gap: '16px',
-            fontSize: '11px',
+            fontSize: '13px',
             fontFamily: 'var(--font-mono)',
             padding: '6px 2px',
             marginBottom: '8px'
           }}>
-            <span>STATUS: <strong style={{ color: httpStatus === 200 ? 'var(--emerald)' : 'var(--crimson)' }}>{httpStatus} OK</strong></span>
-            <span>LATENCY: <strong>{responseTime} ms</strong></span>
-            <span>TYPE: <strong>application/fhir+json</strong></span>
+            <span>Status: <strong style={{ color: httpStatus === 200 ? 'var(--emerald)' : 'var(--crimson)' }}>{httpStatus || 'No answer'}</strong></span>
+            <span>Time: <strong>{responseTime} ms</strong></span>
           </div>
         )}
 
@@ -463,7 +415,7 @@ export default function ArchitectureAndApi() {
           borderRadius: '6px',
           color: '#E5E7EB',
           fontFamily: 'var(--font-mono)',
-          fontSize: '11px',
+          fontSize: '13px',
           lineHeight: 1.5,
           maxHeight: '440px',
           overflowY: 'auto',
@@ -473,13 +425,14 @@ export default function ArchitectureAndApi() {
             <pre style={{ margin: 0 }}>{JSON.stringify(responseJson, null, 2)}</pre>
           ) : (
             <div style={{ color: '#9CA3AF' }}>
-              Select an endpoint preset above or enter a custom path, then click "Execute".
+              Pick a request above, or type a path and press "Send".
             </div>
           )}
         </div>
       </div>
 
-    </div>
+      </div>
+    </>
   );
 }
 

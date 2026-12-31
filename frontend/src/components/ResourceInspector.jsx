@@ -107,17 +107,17 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="badge badge-spruce" style={{ fontSize: '11px' }}>
+                <span className="badge badge-spruce" style={{ fontSize: '13px' }}>
                   {resourceType}
                 </span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '14px', color: 'var(--ink-primary)' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '15px', color: 'var(--ink-primary)' }}>
                   {resourceId}
                 </span>
                 <span className="badge badge-real">
                   REAL STATE
                 </span>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '3px', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '3px', fontFamily: 'var(--font-mono)' }}>
                 TECHNICAL INSPECTION SURFACE • ATOMIC INFORMATION ENTITY
               </div>
             </div>
@@ -159,7 +159,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   padding: '11px 14px',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontFamily: 'var(--font-mono)',
                   fontWeight: activeTab === tab.id ? 600 : 400,
                   color: activeTab === tab.id ? 'var(--spruce)' : 'var(--ink-secondary)',
@@ -188,7 +188,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                 {activeTab === 'human' && (
                   <div>
                     <div style={{ marginBottom: '20px' }}>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                         Clinical Summary &amp; Status
                       </div>
                       <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '24px', fontWeight: 500, marginTop: '4px', color: 'var(--ink-primary)' }}>
@@ -204,7 +204,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
 
                     {/* Core Field Table */}
                     <div style={{ marginBottom: '24px' }}>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginBottom: '8px' }}>
                         Parsed Resource Properties
                       </div>
                       <table className="tech-table">
@@ -215,7 +215,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                             return (
                               <tr key={k}>
                                 <td style={{ width: '35%', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>{k}</td>
-                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '14px' }}>
                                   {typeof v === 'object' ? JSON.stringify(v) : String(v)}
                                 </td>
                               </tr>
@@ -228,17 +228,17 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                     {/* Parsed Coding */}
                     {res.code?.coding && (
                       <div style={{ marginBottom: '20px' }}>
-                        <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                        <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginBottom: '8px' }}>
                           Standard Clinical Codings
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           {res.code.coding.map((c, i) => (
                             <div key={i} style={{ padding: '10px 12px', background: 'var(--surface-recessed)', borderRadius: '4px', border: '1px solid var(--border-hairline)' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>
                                 <span>{c.system}</span>
                                 <strong>{c.code}</strong>
                               </div>
-                              <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>
+                              <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '2px' }}>
                                 {c.display || 'No display name'}
                               </div>
                             </div>
@@ -253,7 +253,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                 {activeTab === 'json' && (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
                         RAW APPLICATION/FHIR+JSON
                       </span>
                       <button
@@ -266,7 +266,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                           borderRadius: '3px',
                           background: 'var(--surface-recessed)',
                           border: '1px solid var(--border-medium)',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontFamily: 'var(--font-mono)',
                           cursor: 'pointer'
                         }}
@@ -281,7 +281,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                       borderRadius: '6px',
                       color: 'var(--ink-inverse)',
                       fontFamily: 'var(--font-mono)',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       lineHeight: 1.45,
                       overflowX: 'auto',
                       maxHeight: 'calc(100vh - 210px)'
@@ -295,11 +295,11 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                 {activeTab === 'relationships' && (
                   <div>
                     <div style={{ marginBottom: '24px' }}>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginBottom: '8px' }}>
                         Outbound References (Who this resource targets)
                       </div>
                       {forward.length === 0 ? (
-                        <div style={{ fontSize: '12px', color: 'var(--ink-muted)', fontStyle: 'italic' }}>No outbound references.</div>
+                        <div style={{ fontSize: '14px', color: 'var(--ink-muted)', fontStyle: 'italic' }}>No outbound references.</div>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           {forward.map((link, i) => {
@@ -322,14 +322,14 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                               >
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span className={`badge ${isDangling ? 'badge-error' : 'badge-neutral'}`} style={{ fontSize: '10px' }}>
+                                    <span className={`badge ${isDangling ? 'badge-error' : 'badge-neutral'}`} style={{ fontSize: '13px' }}>
                                       {isDangling ? 'UNRESOLVED' : link.path}
                                     </span>
-                                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: isDangling ? 'var(--crimson)' : 'var(--ink-primary)' }}>
+                                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 600, color: isDangling ? 'var(--crimson)' : 'var(--ink-primary)' }}>
                                       {link.target_type}/{link.target_id}
                                     </span>
                                   </div>
-                                  <div style={{ fontSize: '11px', color: isDangling ? 'var(--crimson)' : 'var(--ink-muted)', marginTop: '2px' }}>
+                                  <div style={{ fontSize: '13px', color: isDangling ? 'var(--crimson)' : 'var(--ink-muted)', marginTop: '2px' }}>
                                     {isDangling ? 'Target entity not present in ingested store' : (link.display || 'Target FHIR Entity')}
                                   </div>
                                 </div>
@@ -342,11 +342,11 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                     </div>
 
                     <div>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginBottom: '8px' }}>
                         Inbound References (Who points to this resource)
                       </div>
                       {reverse.length === 0 ? (
-                        <div style={{ fontSize: '12px', color: 'var(--ink-muted)', fontStyle: 'italic' }}>No inbound references.</div>
+                        <div style={{ fontSize: '14px', color: 'var(--ink-muted)', fontStyle: 'italic' }}>No inbound references.</div>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           {reverse.map((link, i) => (
@@ -367,12 +367,12 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                             >
                               <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  <span className="badge badge-neutral" style={{ fontSize: '10px' }}>Inbound</span>
-                                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600 }}>
+                                  <span className="badge badge-neutral" style={{ fontSize: '13px' }}>Inbound</span>
+                                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 600 }}>
                                     {link.source_type}/{link.source_id}
                                   </span>
                                 </div>
-                                <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                                <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '2px' }}>
                                   Via path: <code style={{ fontFamily: 'var(--font-mono)' }}>{link.path}</code>
                                 </div>
                               </div>
@@ -391,42 +391,42 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                     <div style={{ marginBottom: '16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
                         <ShieldCheck size={16} color="var(--spruce)" />
-                        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
+                        <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                           Originating Custody &amp; Ingestion Audit
                         </span>
                       </div>
-                      <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginBottom: '16px' }}>
+                      <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', marginBottom: '16px' }}>
                         HealthGraph attaches immutable audit metadata upon resource ingestion to trace data lineage.
                       </p>
                     </div>
 
                     <div style={{ background: 'var(--surface-recessed)', borderRadius: '6px', border: '1px solid var(--border-hairline)', padding: '16px', marginBottom: '16px' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '14px', fontFamily: 'var(--font-mono)' }}>
                         <div>
-                          <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>SOURCE SYSTEM</div>
+                          <div style={{ color: 'var(--ink-muted)', fontSize: '13px' }}>SOURCE SYSTEM</div>
                           <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.sourceSystem || 'Not recorded'}</div>
                         </div>
                         <div>
-                          <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>INGESTION TIMESTAMP</div>
+                          <div style={{ color: 'var(--ink-muted)', fontSize: '13px' }}>INGESTION TIMESTAMP</div>
                           <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.recordedTime || 'Not recorded'}</div>
                         </div>
                         <div>
-                          <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>RECORDING CLINICIAN</div>
+                          <div style={{ color: 'var(--ink-muted)', fontSize: '13px' }}>RECORDING CLINICIAN</div>
                           <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.agentPractitioner || 'Not recorded'}</div>
                         </div>
                         <div>
-                          <div style={{ color: 'var(--ink-muted)', fontSize: '10px' }}>ORGANIZATION</div>
+                          <div style={{ color: 'var(--ink-muted)', fontSize: '13px' }}>ORGANIZATION</div>
                           <div style={{ fontWeight: 600, marginTop: '2px' }}>{prov.sourceOrganization || 'Not recorded'}</div>
                         </div>
                       </div>
                     </div>
 
                     {/* Honest labeling: audit attached without claiming cryptographic signature */}
-                    <div style={{ background: 'var(--surface-recessed)', padding: '12px 14px', borderRadius: '4px', borderLeft: '3px solid var(--spruce)', fontSize: '12px', color: 'var(--ink-primary)' }}>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 700, color: 'var(--spruce)', textTransform: 'uppercase' }}>
+                    <div style={{ background: 'var(--surface-recessed)', padding: '12px 14px', borderRadius: '4px', borderLeft: '3px solid var(--spruce)', fontSize: '14px', color: 'var(--ink-primary)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--spruce)' }}>
                         PROVENANCE RECORDED: INGESTION AUDIT ATTACHED
                       </div>
-                      <div style={{ marginTop: '3px', fontSize: '11px', color: 'var(--ink-secondary)' }}>
+                      <div style={{ marginTop: '3px', fontSize: '13px', color: 'var(--ink-secondary)' }}>
                         Institutional custody recorded and linked. Note: Cryptographic signing is not implemented in this local explorer.
                       </div>
                     </div>
@@ -440,7 +440,7 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                       <span className={`badge ${val.isValid ? 'badge-ok' : 'badge-warn'}`}>
                         {val.isValid ? '3-LAYER CONFORMANCE: PASS' : 'ANOMALY DETECTED'}
                       </span>
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                      <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                         TAXONOMY: ERROR / WARNING / INFO
                       </span>
                     </div>
@@ -448,8 +448,8 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                     {(!val.findings || val.findings.length === 0) ? (
                       <div style={{ padding: '24px', background: 'var(--emerald-light)', borderRadius: '6px', border: '1px solid rgba(6, 95, 70, 0.2)', textAlign: 'center' }}>
                         <CheckCircle2 size={24} color="var(--emerald)" style={{ margin: '0 auto 8px' }} />
-                        <div style={{ fontWeight: 600, color: 'var(--emerald)', fontSize: '14px' }}>Zero Conformance Violations</div>
-                        <div style={{ fontSize: '12px', color: 'var(--emerald)', marginTop: '4px' }}>
+                        <div style={{ fontWeight: 600, color: 'var(--emerald)', fontSize: '15px' }}>Zero Conformance Violations</div>
+                        <div style={{ fontSize: '14px', color: 'var(--emerald)', marginTop: '4px' }}>
                           None of the rules in this prototype were broken. It checks a subset of FHIR R4.
                         </div>
                       </div>
@@ -463,14 +463,14 @@ export default function ResourceInspector({ resourceType, resourceId, isOpen, on
                               borderRadius: '4px',
                               background: f.severity === 'ERROR' ? 'var(--crimson-light)' : 'var(--amber-light)',
                               border: `1px solid ${f.severity === 'ERROR' ? 'rgba(153, 27, 27, 0.25)' : 'rgba(180, 83, 9, 0.25)'}`,
-                              fontSize: '12px'
+                              fontSize: '14px'
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                              <span className={`badge ${f.severity === 'ERROR' ? 'badge-error' : 'badge-warn'}`} style={{ fontSize: '9px' }}>
+                              <span className={`badge ${f.severity === 'ERROR' ? 'badge-error' : 'badge-warn'}`} style={{ fontSize: '13px' }}>
                                 LAYER {f.layer}: {f.severity}
                               </span>
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)' }}>
+                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
                                 PATH: {f.path}
                               </span>
                             </div>

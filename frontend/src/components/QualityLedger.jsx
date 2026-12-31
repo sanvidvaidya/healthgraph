@@ -15,6 +15,7 @@ import {
   X,
   FileCheck
 } from 'lucide-react';
+import PageTop, { More, words } from './PageTop';
 import { api } from '../api';
 
 export default function QualityLedger({ onSelectResource }) {
@@ -50,16 +51,7 @@ export default function QualityLedger({ onSelectResource }) {
     load();
   }, []);
 
-  if (loading || !audit) {
-    return (
-      <div style={{ padding: '80px 20px', textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
-        <RefreshCw size={24} className="spin" style={{ margin: '0 auto 12px', color: 'var(--spruce)' }} />
-        <div style={{ color: 'var(--ink-secondary)', fontSize: '13px', letterSpacing: '0.05em' }}>
-          EXECUTING MULTIDIMENSIONAL CONFORMANCE AUDITOR...
-        </div>
-      </div>
-    );
-  }
+  if (loading || !audit) return <PageTop tab="quality" lead="Checking the sample records." />;
 
   const metrics = audit.dimensions || {};
   const badgeFor = (status) => (status === 'PASSED' ? 'badge-ok' : status === 'ERROR' ? 'badge-error' : 'badge-warn');
@@ -85,87 +77,15 @@ export default function QualityLedger({ onSelectResource }) {
   });
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '36px 24px 96px' }}>
-      
-      {/* 1. Header & Executive Diagnosis */}
-      <div style={{ marginBottom: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <span className="badge badge-neutral" style={{ fontSize: '10px', letterSpacing: '0.08em', fontWeight: 600 }}>
-            FORENSIC AUDITOR
-          </span>
-          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-            FHIR R4 REFERENTIAL INTEGRITY &amp; CONFORMANCE LEDGER
-          </span>
-        </div>
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h1 style={{ 
-              fontFamily: 'var(--font-serif)', 
-              fontSize: '34px', 
-              fontWeight: 400, 
-              letterSpacing: '-0.02em', 
-              color: 'var(--ink-primary)', 
-              lineHeight: 1.15,
-              margin: '0 0 8px 0'
-            }}>
-              Systemic Data Quality &amp; Referential Ledger
-            </h1>
-            <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', maxWidth: '820px', margin: 0, lineHeight: 1.5 }}>
-              Real clinical pipelines fail silently when foreign references break or terminology diverges. HealthGraph executes 
-              an automated audit of references, structure, completeness, dates, coding standards and duplicate identities.
-            </p>
-          </div>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: '12px',
-              fontFamily: 'var(--font-mono)',
-              background: 'var(--surface-recessed)',
-              padding: '10px 18px',
-              borderRadius: '6px',
-              border: '1px solid var(--border-hairline)'
-            }}>
-              <div>
-                <span style={{ fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', display: 'block' }}>Composite Quality</span>
-                <span style={{ fontSize: '26px', fontWeight: 700, color: 'var(--spruce)' }}>{readiness.score ?? '--'}%</span>
-              </div>
-              <span style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>
-                {readiness.weights}
-              </span>
-            </div>
-
-            <button
-              onClick={() => setIsReportOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '12px 18px',
-                background: 'var(--spruce)',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '6px',
-                fontFamily: 'var(--font-sans)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                boxShadow: 'var(--shadow-card)',
-                transition: 'opacity 0.15s ease'
-              }}
-            >
-              <Award size={16} />
-              <span>Print quality report</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
+    <>
+      <PageTop tab="quality" lead="An automatic check of the sample records for broken links, missing details, impossible dates and duplicates. Some faults were planted on purpose.">
+        <p className="page-note"><strong>Overall score: {readiness.score ?? 'Not returned'}{readiness.score != null && '%'}.</strong> {readiness.weights}</p>
+        <div className="rec-orders"><button onClick={() => setIsReportOpen(true)}>Open the printable report</button></div>
+      </PageTop>
+      <div className="rec-wrap page-body">
       {/* 2. Visual Failure Fracture Diagram (Hero Forensic Inspection) */}
       {!dangling && (
-        <div style={{ marginBottom: '40px', padding: '18px 22px', border: '1px solid var(--border-hairline)', borderRadius: '8px', fontSize: '13px', color: 'var(--ink-secondary)' }}>
+        <div style={{ marginBottom: '40px', padding: '18px 22px', border: '1px solid var(--border-hairline)', borderRadius: '8px', fontSize: '15px', color: 'var(--ink-secondary)' }}>
           The audit reports no dangling references in this repository.
         </div>
       )}
@@ -188,12 +108,12 @@ export default function QualityLedger({ onSelectResource }) {
               background: 'var(--crimson)', 
               boxShadow: '0 0 8px rgba(220, 38, 38, 0.6)' 
             }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, color: 'var(--crimson)', letterSpacing: '0.08em' }}>
-              PRIMARY AUDIT ISOLATION: DANGLING FOREIGN REFERENCE ANOMALY
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--crimson)' }}>
+              The most serious fault: a link that leads nowhere
             </span>
           </div>
-          <span className="badge badge-error" style={{ fontSize: '10px', fontFamily: 'var(--font-mono)' }}>
-            SEVERITY: ERROR (GRAPH FRACTURE)
+          <span className="badge badge-error" style={{ fontSize: '13px', fontFamily: 'var(--font-mono)' }}>
+            Error
           </span>
         </div>
 
@@ -222,17 +142,17 @@ export default function QualityLedger({ onSelectResource }) {
             onClick={() => onSelectResource(dangling.resourceType, dangling.resourceId)}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span className="badge badge-neutral" style={{ fontSize: '9px', fontWeight: 600 }}>
+              <span className="badge badge-neutral" style={{ fontSize: '13px', fontWeight: 600 }}>
                 {dangling.resourceType}
               </span>
-              <span style={{ fontSize: '10px', color: danglingHasStructuralError ? 'var(--crimson)' : 'var(--emerald)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                {danglingHasStructuralError ? '✕ STRUCTURAL ERROR' : '✓ NO STRUCTURAL ERRORS'}
+              <span style={{ fontSize: '13px', color: danglingHasStructuralError ? 'var(--crimson)' : 'var(--emerald)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                {danglingHasStructuralError ? 'Has a structural error' : 'Looks fine on its own'}
               </span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)' }}>
               {dangling.resourceId}
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
+            <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
               {danglingLabel || 'No display text on this record'}
             </div>
             <div style={{
@@ -241,7 +161,7 @@ export default function QualityLedger({ onSelectResource }) {
               background: 'var(--surface-recessed)',
               borderRadius: '4px',
               fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
+              fontSize: '13px',
               color: 'var(--crimson)',
               borderLeft: '3px solid var(--crimson)'
             }}>
@@ -278,15 +198,14 @@ export default function QualityLedger({ onSelectResource }) {
             </div>
             <div style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
+              fontSize: '13px',
               fontWeight: 700,
-              color: 'var(--crimson)',
-              letterSpacing: '0.04em'
+              color: 'var(--crimson)'
             }}>
-              DEREFERENCE FAILED
+              Link broken
             </div>
-            <div style={{ fontSize: '10px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-              HTTP 404 / ID NOT IN REPOSITORY
+            <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+              No record with this ID
             </div>
           </div>
 
@@ -299,28 +218,28 @@ export default function QualityLedger({ onSelectResource }) {
             position: 'relative'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span className="badge badge-error" style={{ fontSize: '9px', fontWeight: 700 }}>
-                GHOST TARGET NODE
+              <span className="badge badge-error" style={{ fontSize: '13px', fontWeight: 700 }}>
+                Missing
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--crimson)', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
-                ✕ UNRESOLVED
+              <span style={{ fontSize: '13px', color: 'var(--crimson)', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                Not found
               </span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--crimson)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 700, color: 'var(--crimson)' }}>
               {dangling.rawEvidence.targetKey}
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
-              {dangling.rawEvidence.targetKey.split('/')[0]} record missing from the local FHIR repository
+            <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', marginTop: '4px' }}>
+              {dangling.rawEvidence.targetKey.split('/')[0]} record is not in the sample data
             </div>
             <div style={{
               marginTop: '10px',
-              fontSize: '11px',
+              fontSize: '13px',
               color: 'var(--ink-muted)',
               lineHeight: 1.3
             }}>
               {dangling.rawEvidence.path === 'requester'
-                ? 'Silent failure: the prescription exists without a verifiable prescriber.'
-                : `Silent failure: the ${dangling.rawEvidence.path} pointer leads nowhere.`}
+                ? 'The prescription has no doctor anyone can check.'
+                : `The ${dangling.rawEvidence.path} pointer leads nowhere.`}
             </div>
           </div>
         </div>
@@ -331,16 +250,14 @@ export default function QualityLedger({ onSelectResource }) {
           display: 'flex',
           alignItems: 'flex-start',
           gap: '12px',
-          fontSize: '12px',
+          fontSize: '14px',
           color: 'var(--ink-secondary)',
           lineHeight: 1.45
         }}>
           <AlertCircle size={16} style={{ color: 'var(--crimson)', flexShrink: 0, marginTop: '2px' }} />
           <div>
-            <strong style={{ color: 'var(--ink-primary)' }}>Why silent failures occur in healthcare:</strong> Syntactic schema validation (JSON/XML) 
-            passes cleanly because <code style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{dangling.rawEvidence.path}.reference</code> is a syntactically valid string. 
-            However, semantic resolution fails at query time because the target id does not exist in the repository. If transmitted across an HIE or FHIR API, 
-            clinical decision support engines cannot calculate provider specialty, credential validity, or prescription authority.
+            <strong style={{ color: 'var(--ink-primary)' }}>Why this is easy to miss:</strong> A check of the record on its own 
+            passes because <code style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}>{dangling.rawEvidence.path}.reference</code> is a well-formed piece of text. Only looking up the ID shows that nothing is there.
           </div>
         </div>
       </div>
@@ -360,17 +277,17 @@ export default function QualityLedger({ onSelectResource }) {
         {/* Gauge 1: Referential Integrity */}
         <div style={{ padding: '18px 20px', borderRight: '1px solid var(--border-hairline)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
               Referential Integrity
             </span>
-            <span className={`badge ${metrics.referentialIntegrity?.percentage >= 98 ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: '9px' }}>
+            <span className={`badge ${metrics.referentialIntegrity?.percentage >= 98 ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: '13px' }}>
               {metrics.referentialIntegrity?.percentage}%
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--ink-primary)' }}>
             {metrics.referentialIntegrity?.resolvedReferences} / {metrics.referentialIntegrity?.totalReferences}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--amber)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ fontSize: '13px', color: 'var(--amber)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             {metrics.referentialIntegrity?.danglingReferences ?? '--'} broken reference(s), planted in the sample on purpose
           </div>
         </div>
@@ -378,10 +295,10 @@ export default function QualityLedger({ onSelectResource }) {
         {/* Gauge 2: Structural Validity */}
         <div style={{ padding: '18px 20px', borderRight: '1px solid var(--border-hairline)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
               Structural Validity
             </span>
-            <span className={`badge ${badgeFor(metrics.structuralValidity?.status)}`} style={{ fontSize: '9px' }}>
+            <span className={`badge ${badgeFor(metrics.structuralValidity?.status)}`} style={{ fontSize: '13px' }}>
               {metrics.structuralValidity?.percentage ?? '--'}%
             </span>
           </div>
@@ -389,7 +306,7 @@ export default function QualityLedger({ onSelectResource }) {
             {metrics.structuralValidity?.validResources ?? '--'} / {metrics.structuralValidity?.totalResources ?? '--'}
           </div>
           {/* Green only when there are no errors. */}
-          <div style={{ fontSize: '11px', color: metrics.structuralValidity?.invalidResources ? 'var(--crimson)' : 'var(--emerald)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ fontSize: '13px', color: metrics.structuralValidity?.invalidResources ? 'var(--crimson)' : 'var(--emerald)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             {metrics.structuralValidity?.invalidResources ?? '--'} record(s) with a structural error
           </div>
         </div>
@@ -397,17 +314,17 @@ export default function QualityLedger({ onSelectResource }) {
         {/* Gauge 3: Temporal Consistency */}
         <div style={{ padding: '18px 20px', borderRight: '1px solid var(--border-hairline)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
               Temporal Consistency
             </span>
-            <span className={`badge ${badgeFor(metrics.temporalConsistency?.status)}`} style={{ fontSize: '9px' }}>
+            <span className={`badge ${badgeFor(metrics.temporalConsistency?.status)}`} style={{ fontSize: '13px' }}>
               {metrics.temporalConsistency?.clashes ?? '--'} clash(es)
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--ink-primary)' }}>
             {metrics.temporalConsistency?.percentage ?? '--'}%
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             Observations within encounter bounds
           </div>
         </div>
@@ -415,22 +332,23 @@ export default function QualityLedger({ onSelectResource }) {
         {/* Gauge 4: Terminology Adoption */}
         <div style={{ padding: '18px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
               Terminology Standards
             </span>
-            <span className={`badge ${badgeFor(metrics.terminologyQuality?.status)}`} style={{ fontSize: '9px' }}>
+            <span className={`badge ${badgeFor(metrics.terminologyQuality?.status)}`} style={{ fontSize: '13px' }}>
               {metrics.terminologyQuality?.percentage ?? '--'}%
             </span>
           </div>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '26px', fontWeight: 700, color: 'var(--spruce)' }}>
             {metrics.terminologyQuality?.standardCodedElements ?? '--'} / {metrics.terminologyQuality?.totalCodedElements ?? '--'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
             Canonical LOINC / SNOMED CT / RxNorm
           </div>
         </div>
       </div>
 
+      <More title={`Everything it found (${findings.length})`}>
       {/* 4. Open Findings Ledger (Canvas Table) */}
       <div style={{ marginTop: '24px' }}>
         <div style={{ 
@@ -444,21 +362,21 @@ export default function QualityLedger({ onSelectResource }) {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '22px', fontWeight: 400, margin: 0, color: 'var(--ink-primary)' }}>
-                Audited Findings Ledger
+                Everything it found
               </h2>
-              <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                {filteredFindings.length} RECORD{filteredFindings.length !== 1 ? 'S' : ''}
+              <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}>
+                {filteredFindings.length} {filteredFindings.length === 1 ? 'finding' : 'findings'}
               </span>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-              Click any finding to inspect the underlying FHIR resource structure and reference bindings in the technical drawer.
+            <div style={{ fontSize: '14px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+              Pick a row to open the record.
             </div>
           </div>
 
           {/* Severity & Dimension Filters */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginRight: '4px' }}>
-              SEVERITY:
+            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', marginRight: '4px' }}>
+              Show
             </span>
             {['ALL', 'ERROR', 'WARNING', 'INFORMATION'].map((sev) => {
               const count = sev === 'ALL' ? findings.length : findings.filter(f => f.severity === sev).length;
@@ -469,7 +387,7 @@ export default function QualityLedger({ onSelectResource }) {
                   style={{
                     padding: '4px 10px',
                     borderRadius: '4px',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontFamily: 'var(--font-mono)',
                     background: severityFilter === sev ? 'var(--surface-recessed)' : 'transparent',
                     border: severityFilter === sev ? '1px solid var(--ink-secondary)' : '1px solid var(--border-hairline)',
@@ -478,7 +396,7 @@ export default function QualityLedger({ onSelectResource }) {
                     fontWeight: severityFilter === sev ? 600 : 400
                   }}
                 >
-                  {sev} <span style={{ opacity: 0.6 }}>({count})</span>
+                  {words(sev)} <span style={{ opacity: 0.6 }}>({count})</span>
                 </button>
               );
             })}
@@ -489,17 +407,17 @@ export default function QualityLedger({ onSelectResource }) {
         <table className="open-table" style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th style={{ width: '110px' }}>SEVERITY</th>
-              <th style={{ width: '150px' }}>DIMENSION</th>
-              <th style={{ width: '220px' }}>RESOURCE TARGET</th>
-              <th>FORENSIC SUMMARY &amp; CLINICAL IMPACT</th>
-              <th style={{ width: '90px', textAlign: 'right' }}>ACTION</th>
+              <th style={{ width: '110px' }}>Severity</th>
+              <th style={{ width: '150px' }}>Check</th>
+              <th style={{ width: '220px' }}>Record</th>
+              <th>What was found</th>
+              <th style={{ width: '90px', textAlign: 'right' }}>Open</th>
             </tr>
           </thead>
           <tbody>
             {filteredFindings.length === 0 ? (
               <tr>
-                <td colSpan="5" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+                <td colSpan="5" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '14px' }}>
                   No audit findings match the active severity filter.
                 </td>
               </tr>
@@ -512,27 +430,27 @@ export default function QualityLedger({ onSelectResource }) {
                 >
                   <td style={{ verticalAlign: 'top', paddingTop: '14px' }}>
                     <span className={`badge ${f.severity === 'ERROR' ? 'badge-error' : f.severity === 'WARNING' ? 'badge-warn' : 'badge-info'}`}>
-                      {f.severity}
+                      {words(f.severity)}
                     </span>
                   </td>
-                  <td style={{ verticalAlign: 'top', paddingTop: '14px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-secondary)' }}>
+                  <td style={{ verticalAlign: 'top', paddingTop: '14px', fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-secondary)' }}>
                     {f.dimension}
                   </td>
                   <td style={{ verticalAlign: 'top', paddingTop: '14px' }}>
-                    <code style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--spruce)' }}>
+                    <code style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 600, color: 'var(--spruce)' }}>
                       {f.resourceKey}
                     </code>
                   </td>
                   <td style={{ verticalAlign: 'top', paddingTop: '12px', paddingBottom: '14px' }}>
-                    <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--ink-primary)', marginBottom: '3px' }}>
+                    <div style={{ fontWeight: 600, fontSize: '15px', color: 'var(--ink-primary)', marginBottom: '3px' }}>
                       {f.summary}
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-                      <strong style={{ color: 'var(--ink-primary)' }}>Clinical Impact:</strong> {f.clinicalImpact}
+                    <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
+                      <strong style={{ color: 'var(--ink-primary)' }}>Why it matters:</strong> {f.clinicalImpact}
                     </div>
                     {f.remediation && (
-                      <div style={{ fontSize: '11px', color: 'var(--spruce)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
-                        Remediation: {f.remediation}
+                      <div style={{ fontSize: '13px', color: 'var(--spruce)', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+                        Fix: {f.remediation}
                       </div>
                     )}
                   </td>
@@ -543,7 +461,7 @@ export default function QualityLedger({ onSelectResource }) {
                         onSelectResource(f.resourceType, f.resourceId);
                       }}
                       className="badge badge-neutral"
-                      style={{ padding: '4px 8px', fontSize: '10px', cursor: 'pointer' }}
+                      style={{ padding: '4px 8px', fontSize: '13px', cursor: 'pointer' }}
                     >
                       Inspect <ArrowRight size={10} style={{ marginLeft: '2px' }} />
                     </button>
@@ -554,6 +472,7 @@ export default function QualityLedger({ onSelectResource }) {
           </tbody>
         </table>
       </div>
+      </More>
 
       {/* Printable summary of the audit above */}
       {isReportOpen && (
@@ -570,7 +489,7 @@ export default function QualityLedger({ onSelectResource }) {
         }}>
           <div style={{
             background: '#FFFFFF',
-            border: '2px solid #1E293B',
+            border: '2px solid #1B454C',
             borderRadius: '10px',
             maxWidth: '760px',
             width: '100%',
@@ -597,14 +516,14 @@ export default function QualityLedger({ onSelectResource }) {
 
             {/* Report header */}
             <div style={{ textAlign: 'center', borderBottom: '2px solid var(--border-medium)', paddingBottom: '20px', marginBottom: '24px' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--spruce)', fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.12em', marginBottom: '6px' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--spruce)', fontFamily: 'var(--font-mono)', fontSize: '13px', marginBottom: '6px' }}>
                 <Award size={18} />
-                <span>DATA QUALITY REPORT</span>
+                <span>Data quality report</span>
               </div>
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '28px', color: 'var(--ink-primary)', margin: '4px 0 8px 0' }}>
                 What the audit found in the loaded records
               </h2>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
                 Generated {new Date().toLocaleDateString()} • synthetic data • not a certification
               </div>
             </div>
@@ -621,19 +540,19 @@ export default function QualityLedger({ onSelectResource }) {
               marginBottom: '24px'
             }}>
               <div>
-                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)', fontWeight: 600 }}>WEIGHTED SCORE</div>
+                <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)', fontWeight: 600 }}>Weighted score</div>
                 <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink-primary)' }}>{readiness.score ?? '--'}%</div>
-                <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', marginTop: '2px' }}>{`${metrics.structuralValidity?.validResources ?? '--'} of ${metrics.structuralValidity?.totalResources ?? '--'} resources pass the structural check`}</div>
+                <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', marginTop: '2px' }}>{`${metrics.structuralValidity?.validResources ?? '--'} of ${metrics.structuralValidity?.totalResources ?? '--'} resources pass the structural check`}</div>
               </div>
-              <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--ink-muted)' }}>
+              <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)' }}>
                 <div>Checked against a subset of HL7 FHIR R4</div>
               </div>
             </div>
 
             {/* One row per audit dimension, straight from the engine */}
             <div style={{ marginBottom: '24px' }}>
-              <h4 style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
-                RESULT OF EACH CHECK
+              <h4 style={{ fontSize: '15px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
+                Result of each check
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '8px' }}>
                 {Object.values(metrics).map((item, idx) => (
@@ -646,7 +565,7 @@ export default function QualityLedger({ onSelectResource }) {
                       padding: '8px 12px',
                       background: 'var(--surface-recessed)',
                       borderRadius: '4px',
-                      fontSize: '12px'
+                      fontSize: '14px'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -655,8 +574,8 @@ export default function QualityLedger({ onSelectResource }) {
                         : <AlertTriangle size={13} color="var(--amber)" />}
                       <span style={{ fontWeight: 500, color: 'var(--ink-primary)' }}>{item.dimension}</span>
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: item.status === 'PASSED' ? 'var(--spruce)' : 'var(--amber)', fontWeight: 600 }}>
-                      {item.status}{item.percentage != null ? ` (${item.percentage}%)` : ''}
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: item.status === 'PASSED' ? 'var(--spruce)' : 'var(--amber)', fontWeight: 600 }}>
+                      {words(item.status)}{item.percentage != null ? ` (${item.percentage}%)` : ''}
                     </span>
                   </div>
                 ))}
@@ -670,7 +589,7 @@ export default function QualityLedger({ onSelectResource }) {
               border: '1px solid #E2E8F0',
               borderRadius: '6px',
               fontFamily: 'var(--font-mono)',
-              fontSize: '10.5px',
+              fontSize: '13px',
               color: '#64748B',
               lineHeight: 1.5,
               marginBottom: '24px'
@@ -692,7 +611,7 @@ export default function QualityLedger({ onSelectResource }) {
                   border: 'none',
                   borderRadius: '6px',
                   fontFamily: 'var(--font-sans)',
-                  fontSize: '13px',
+                  fontSize: '15px',
                   fontWeight: 600,
                   cursor: 'pointer'
                 }}
@@ -709,7 +628,7 @@ export default function QualityLedger({ onSelectResource }) {
                   border: '1px solid var(--border-medium)',
                   borderRadius: '6px',
                   fontFamily: 'var(--font-sans)',
-                  fontSize: '13px',
+                  fontSize: '15px',
                   cursor: 'pointer'
                 }}
               >
@@ -720,7 +639,8 @@ export default function QualityLedger({ onSelectResource }) {
         </div>
       )}
 
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -234,6 +234,7 @@ export default function App() {
               transition={{ duration: 0.2 }}
             >
               <EhrSimulator
+                key={selectedPatientId}
                 selectedPatientId={selectedPatientId}
                 onSelectResource={handleSelectResource}
                 setCurrentTab={setCurrentTab}
@@ -265,6 +266,7 @@ export default function App() {
               transition={{ duration: 0.2 }}
             >
               <ClinicalCopilot
+                setSelectedPatientId={setSelectedPatientId}
                 selectedPatientId={selectedPatientId}
                 onSelectResource={handleSelectResource}
               />
@@ -280,6 +282,7 @@ export default function App() {
               transition={{ duration: 0.2 }}
             >
               <PrivacySandbox
+                key={selectedPatientId}
                 selectedPatientId={selectedPatientId}
                 onSelectResource={handleSelectResource}
                 onImportSuccess={handleImportSuccess}

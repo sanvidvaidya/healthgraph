@@ -68,7 +68,7 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
         border: `1px solid ${tone === 'primary' ? 'var(--spruce)' : 'var(--border-hairline)'}`,
         background: tone === 'primary' ? 'var(--spruce-light)' : 'var(--surface-base)',
         color: tone === 'primary' ? 'var(--spruce)' : 'var(--ink-primary)',
-        fontSize: '15px',
+        fontSize: '16px',
         fontWeight: 600,
         cursor: busy ? 'default' : 'pointer',
         opacity: busy ? 0.6 : 1,
@@ -88,12 +88,12 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <FlaskConical size={16} style={{ color: 'var(--spruce)' }} aria-hidden />
-        <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+        <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
           Edit the record
         </span>
         {dirty && (
           <span style={{
-            fontSize: '13px', fontFamily: 'var(--font-mono)', padding: '2px 8px',
+            fontSize: '15px', fontFamily: 'var(--font-mono)', padding: '2px 8px',
             borderRadius: '9999px', background: 'var(--amber-light)', color: 'var(--amber)',
           }}>
             Record edited
@@ -109,7 +109,7 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
               display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 11px',
               borderRadius: '6px', border: '1px solid var(--border-hairline)',
               background: 'var(--surface-base)', color: 'var(--ink-primary)',
-              fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer',
+              fontSize: '15px', fontWeight: 600, cursor: busy ? 'default' : 'pointer',
             }}
           >
             <RotateCcw size={13} aria-hidden /> Put the record back
@@ -117,14 +117,14 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
         )}
       </div>
 
-      <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', lineHeight: 1.5, margin: '8px 0 14px 0' }}>
+      <p style={{ fontSize: '16px', color: 'var(--ink-secondary)', lineHeight: 1.5, margin: '8px 0 14px 0' }}>
         Change a fact in {patientName || 'this patient'}&rsquo;s record and every screen recomputes from the changed
         record. Nothing here is pre-written, so you can check that for yourself.
       </p>
 
       <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 240px' }}>
-          <label htmlFor="whatif-egfr" style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+          <label htmlFor="whatif-egfr" style={{ fontSize: '15px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
             Kidney function (eGFR): {egfr}
           </label>
           <input
@@ -145,7 +145,7 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
         </div>
 
         <div style={{ flex: '1 1 240px' }}>
-          <label htmlFor="whatif-a1c" style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+          <label htmlFor="whatif-a1c" style={{ fontSize: '15px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
             Blood sugar (HbA1c): {hba1c.toFixed(1)}%
           </label>
           <input
@@ -173,13 +173,13 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
       </div>
 
       {busy && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginTop: '12px', fontSize: '15px', color: 'var(--ink-secondary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginTop: '12px', fontSize: '16px', color: 'var(--ink-secondary)' }}>
           <Loader2 size={14} className="hg-spin" aria-hidden /> Recomputing every rule from the changed record…
         </div>
       )}
 
       {error && (
-        <div role="alert" style={{ marginTop: '12px', padding: '10px 12px', borderRadius: '7px', background: 'var(--crimson-light)', color: 'var(--crimson)', fontSize: '15px' }}>
+        <div role="alert" style={{ marginTop: '12px', padding: '10px 12px', borderRadius: '7px', background: 'var(--crimson-light)', color: 'var(--crimson)', fontSize: '16px' }}>
           {error}
         </div>
       )}
@@ -187,15 +187,15 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
       {result && !busy && (
         <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border-hairline)' }}>
           {result.changes.map((change) => (
-            <div key={change} style={{ fontSize: '15px', color: 'var(--ink-primary)', marginBottom: '4px' }}>
+            <div key={change} style={{ fontSize: '16px', color: 'var(--ink-primary)', marginBottom: '4px' }}>
               {change}
             </div>
           ))}
-          <div style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', margin: '10px 0 6px 0' }}>
+          <div style={{ fontSize: '15px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', margin: '10px 0 6px 0' }}>
             Rules now firing: {result.alertCount}
           </div>
           {result.alerts.length === 0 && (
-            <div style={{ fontSize: '15px', color: 'var(--ink-secondary)' }}>
+            <div style={{ fontSize: '16px', color: 'var(--ink-secondary)' }}>
               No rule fires on this record any more.
             </div>
           )}
@@ -203,8 +203,8 @@ export default function WhatIfPanel({ patientId, patientName, onChanged }) {
             <div key={alert.id} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '7px' }}>
               <AlertTriangle size={13} style={{ color: SEVERITY_COLOURS[alert.severity] || 'var(--ink-muted)', flexShrink: 0, marginTop: '3px' }} aria-hidden />
               <div>
-                <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-primary)' }}>{alert.title}</div>
-                <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>{alert.summary}</div>
+                <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--ink-primary)' }}>{alert.title}</div>
+                <div style={{ fontSize: '15px', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>{alert.summary}</div>
               </div>
             </div>
           ))}

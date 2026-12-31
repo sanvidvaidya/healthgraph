@@ -47,7 +47,7 @@ export default class ErrorBoundary extends React.Component {
         <h2 style={{ margin: '0 0 8px', fontSize: '18px', color: 'var(--ink-primary, #0F172A)' }}>
           This screen could not be drawn
         </h2>
-        <p style={{ margin: '0 0 12px', fontSize: '13.5px', lineHeight: 1.5, color: 'var(--ink-secondary, #475569)' }}>
+        <p style={{ margin: '0 0 12px', fontSize: '15px', lineHeight: 1.5, color: 'var(--ink-secondary, #475569)' }}>
           Something went wrong while showing this part of the prototype. The rest of the site still
           works: pick another screen from the menu, or reload the page.
         </p>
@@ -57,7 +57,7 @@ export default class ErrorBoundary extends React.Component {
           background: 'var(--surface-recessed, #F8FAFC)',
           border: '1px solid var(--border-hairline, #E2E8F0)',
           borderRadius: '6px',
-          fontSize: '11.5px',
+          fontSize: '13px',
           color: 'var(--ink-muted, #64748B)',
           whiteSpace: 'pre-wrap',
           overflowX: 'auto'

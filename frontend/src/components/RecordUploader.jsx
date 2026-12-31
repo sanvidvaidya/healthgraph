@@ -308,9 +308,9 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                 Import Health Records
               </h3>
-              <span className="badge badge-neutral" style={{ fontSize: '10px' }}>FHIR R4</span>
+              <span className="badge badge-neutral" style={{ fontSize: '13px' }}>FHIR R4</span>
             </div>
-            <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--ink-muted)' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: 'var(--ink-muted)' }}>
               Ingest patient bundles or individual resources to explore custom records in the live timeline and graph.
             </p>
           </div>
@@ -393,18 +393,18 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
                   onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-medium)'; e.currentTarget.style.background = 'var(--surface-white)'; }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--spruce)' }}>
+                    <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--spruce)' }}>
                       {p.badge}
                     </span>
                     <ArrowRight size={12} color="var(--ink-muted)" />
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '2px' }}>
+                  <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '2px' }}>
                     {p.title}
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', fontWeight: 500, marginBottom: '4px' }}>
+                  <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', fontWeight: 500, marginBottom: '4px' }}>
                     {p.patientName}
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: '13px', color: 'var(--ink-muted)', lineHeight: 1.4 }}>
                     {p.description}
                   </div>
                 </div>
@@ -431,10 +431,10 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
               />
               <label htmlFor="file-upload-input" style={{ cursor: 'pointer' }}>
                 <Upload size={28} color="var(--spruce)" style={{ margin: '0 auto 10px auto' }} />
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink-primary)' }}>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-primary)' }}>
                   Click to browse or drop a FHIR JSON file here
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '4px' }}>
+                <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '4px' }}>
                   Supports FHIR R4 Bundle or single resource JSON
                 </div>
               </label>
@@ -452,7 +452,7 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
                   width: '100%',
                   height: '180px',
                   fontFamily: 'var(--font-mono)',
-                  fontSize: '11.5px',
+                  fontSize: '13px',
                   padding: '12px',
                   borderRadius: '6px',
                   border: '1px solid var(--border-medium)',
@@ -479,7 +479,7 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
               marginTop: '14px',
               padding: '10px 14px',
               borderRadius: '6px',
-              fontSize: '12px',
+              fontSize: '14px',
               fontFamily: 'var(--font-mono)',
               display: 'flex',
               alignItems: 'center',
@@ -502,7 +502,7 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          fontSize: '11px',
+          fontSize: '13px',
           color: 'var(--ink-muted)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -511,7 +511,7 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
               value={importMode}
               onChange={(e) => setImportMode(e.target.value)}
               style={{
-                fontSize: '11px',
+                fontSize: '13px',
                 fontFamily: 'var(--font-mono)',
                 padding: '2px 6px',
                 borderRadius: '4px',
@@ -535,7 +535,7 @@ export default function RecordUploader({ isOpen, onClose, onImportSuccess }) {
               border: 'none',
               color: 'var(--ink-secondary)',
               cursor: 'pointer',
-              fontSize: '11px',
+              fontSize: '13px',
               fontFamily: 'var(--font-mono)'
             }}
           >

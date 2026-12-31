@@ -14,6 +14,7 @@ import {
   Sparkles,
   Zap
 } from 'lucide-react';
+import PageTop, { More } from './PageTop';
 import { api } from '../api';
 
 const MORPH_EXAMPLES = [
@@ -95,16 +96,7 @@ export default function TerminologyMap({ onSelectResource }) {
     });
   };
 
-  if (loading || !terminologyData) {
-    return (
-      <div style={{ padding: '80px 20px', textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
-        <RefreshCw size={24} className="spin" style={{ margin: '0 auto 12px', color: 'var(--spruce)' }} />
-        <div style={{ color: 'var(--ink-secondary)', fontSize: '13px', letterSpacing: '0.05em' }}>
-          RESOLVING CANONICAL TERMINOLOGY MAPPINGS...
-        </div>
-      </div>
-    );
-  }
+  if (loading || !terminologyData) return <PageTop tab="terminology" lead="Loading the shared codes." />;
 
   const catalog = terminologyData.catalog || [];
   const lesson = terminologyData.lesson || {};
@@ -123,53 +115,9 @@ export default function TerminologyMap({ onSelectResource }) {
   });
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '36px 24px 96px' }}>
-      
-      {/* 1. Canvas Header */}
-      <div style={{ marginBottom: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <span className="badge badge-neutral" style={{ fontSize: '10px', letterSpacing: '0.08em', fontWeight: 600 }}>
-            SEMANTIC GROUNDING
-          </span>
-          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-            STRUCTURE ≠ MEANING • CODE SYSTEM RESOLUTION
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h1 style={{ 
-              fontFamily: 'var(--font-serif)', 
-              fontSize: '34px', 
-              fontWeight: 400, 
-              letterSpacing: '-0.02em', 
-              color: 'var(--ink-primary)', 
-              lineHeight: 1.15,
-              margin: '0 0 8px 0'
-            }}>
-              Terminology Mapping &amp; Semantic Translation
-            </h1>
-            <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', maxWidth: '840px', margin: 0, lineHeight: 1.5 }}>
-              FHIR structures healthcare information into resources and references; terminology systems provide unambiguous, 
-              computable clinical semantics. Without standardized code systems, two health systems can exchange syntactically valid 
-              FHIR documents while remaining completely unable to interpret laboratory findings or diagnoses.
-            </p>
-          </div>
-
-          <div style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
-            background: 'var(--surface-recessed)',
-            padding: '8px 14px',
-            borderRadius: '6px',
-            border: '1px solid var(--border-hairline)',
-            color: 'var(--ink-muted)'
-          }}>
-            SYSTEMS: <strong style={{ color: 'var(--ink-primary)' }}>LOINC • SNOMED CT • RxNorm • ICD-10</strong>
-          </div>
-        </div>
-      </div>
-
+    <>
+      <PageTop tab="terminology" lead="Two hospitals can name the same blood test differently. Shared codes let their computers know it is the same test." />
+      <div className="rec-wrap page-body">
       {/* 2. Interactive Semantic Transformation Apparatus (Hero Canvas Instrument) */}
       <div style={{
         marginBottom: '40px',
@@ -194,11 +142,11 @@ export default function TerminologyMap({ onSelectResource }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Sparkles size={16} color="var(--spruce)" />
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 500, margin: 0, color: 'var(--ink-primary)' }}>
-                Semantic Morphing Transformer
+                From one hospital's code to a shared one
               </h2>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-              Select a clinical concept and execute the step-by-step resolution from proprietary EHR code to globally computable standard.
+            <div style={{ fontSize: '14px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+              Pick a test or medicine and play the steps. The hospital codes are examples.
             </div>
           </div>
 
@@ -215,7 +163,7 @@ export default function TerminologyMap({ onSelectResource }) {
                   style={{
                     padding: '4px 10px',
                     borderRadius: '4px',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontFamily: 'var(--font-mono)',
                     background: selectedExample.id === ex.id ? 'var(--spruce-light)' : 'var(--surface-recessed)',
                     color: selectedExample.id === ex.id ? 'var(--spruce)' : 'var(--ink-secondary)',
@@ -240,7 +188,7 @@ export default function TerminologyMap({ onSelectResource }) {
                 background: 'var(--spruce)',
                 color: '#FFFFFF',
                 borderRadius: '4px',
-                fontSize: '11px',
+                fontSize: '13px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 600,
                 border: 'none',
@@ -248,7 +196,7 @@ export default function TerminologyMap({ onSelectResource }) {
               }}
             >
               <Play size={12} />
-              <span>{isMorphing ? 'Morphing...' : 'Simulate Morph'}</span>
+              <span>{isMorphing ? 'Playing' : 'Play the steps'}</span>
             </button>
           </div>
         </div>
@@ -265,23 +213,23 @@ export default function TerminologyMap({ onSelectResource }) {
             padding: '16px',
             borderRadius: '6px',
             background: morphStep >= 1 ? 'rgba(238, 242, 255, 0.6)' : 'var(--surface-recessed)',
-            border: `1px solid ${morphStep >= 1 ? 'rgba(99, 102, 241, 0.4)' : 'var(--border-hairline)'}`,
+            border: `1px solid ${morphStep >= 1 ? 'rgba(13, 148, 136, 0.4)' : 'var(--border-hairline)'}`,
             transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
-                Stage 1: Local Ingestion
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                1. One hospital's code
               </span>
-              <span className="badge badge-neutral" style={{ fontSize: '9px' }}>PROPRIETARY</span>
+              <span className="badge badge-neutral" style={{ fontSize: '13px' }}>Local</span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: '4px' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: '4px' }}>
               {selectedExample.localCode}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '4px', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '4px', lineHeight: 1.35 }}>
               {selectedExample.localSystem}
             </div>
-            <div style={{ marginTop: '10px', fontSize: '10px', color: 'var(--amber)', fontFamily: 'var(--font-mono)' }}>
-              ⚠ Incompatible outside source EHR
+            <div style={{ marginTop: '10px', fontSize: '13px', color: 'var(--amber)', fontFamily: 'var(--font-mono)' }}>
+              Means nothing to another hospital
             </div>
           </div>
 
@@ -294,19 +242,19 @@ export default function TerminologyMap({ onSelectResource }) {
             transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
-                Stage 2: FHIR Framing
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                2. Placed in a FHIR record
               </span>
-              <span className="badge badge-ok" style={{ fontSize: '9px' }}>STRUCTURED</span>
+              <span className="badge badge-ok" style={{ fontSize: '13px' }}>Structured</span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--spruce)', marginTop: '4px' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '15px', fontWeight: 700, color: 'var(--spruce)', marginTop: '4px' }}>
               {selectedExample.fhirField}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', lineHeight: 1.35 }}>
-              CodeableConcept container binding system URI + code.
+            <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginTop: '4px', lineHeight: 1.35 }}>
+              Holds the code together with the system it comes from.
             </div>
-            <div style={{ marginTop: '10px', fontSize: '10px', color: 'var(--emerald)', fontFamily: 'var(--font-mono)' }}>
-              ✓ Schema conforms to FHIR R4
+            <div style={{ marginTop: '10px', fontSize: '13px', color: 'var(--emerald)', fontFamily: 'var(--font-mono)' }}>
+              A standard place for the code
             </div>
           </div>
 
@@ -319,18 +267,18 @@ export default function TerminologyMap({ onSelectResource }) {
             transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
-                Stage 3: LOINC Standard
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                3. The shared test code
               </span>
-              <span className="badge badge-spruce" style={{ fontSize: '9px' }}>OBSERVATION</span>
+              <span className="badge badge-spruce" style={{ fontSize: '13px' }}>LOINC</span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--spruce)', marginTop: '4px' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '15px', fontWeight: 700, color: 'var(--spruce)', marginTop: '4px' }}>
               {selectedExample.loincCode}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginTop: '4px', lineHeight: 1.35 }}>
               {selectedExample.loincDisplay}
             </div>
-            <div style={{ marginTop: '10px', fontSize: '10px', color: 'var(--spruce)', fontFamily: 'var(--font-mono)' }}>
+            <div style={{ marginTop: '10px', fontSize: '13px', color: 'var(--spruce)', fontFamily: 'var(--font-mono)' }}>
               URI: http://loinc.org
             </div>
           </div>
@@ -344,18 +292,18 @@ export default function TerminologyMap({ onSelectResource }) {
             transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
-                Stage 4: SNOMED / UCUM
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                4. What it means, and its unit
               </span>
-              <span className="badge badge-ok" style={{ fontSize: '9px' }}>COMPUTABLE</span>
+              <span className="badge badge-ok" style={{ fontSize: '13px' }}>SNOMED CT</span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--emerald)', marginTop: '4px' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '15px', fontWeight: 700, color: 'var(--emerald)', marginTop: '4px' }}>
               SCT: {selectedExample.snomedCode}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--ink-secondary)', marginTop: '4px', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', marginTop: '4px', lineHeight: 1.35 }}>
               {selectedExample.snomedDisplay}
             </div>
-            <div style={{ marginTop: '10px', fontSize: '10px', color: 'var(--emerald)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+            <div style={{ marginTop: '10px', fontSize: '13px', color: 'var(--emerald)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
               Standard Unit: {selectedExample.unit}
             </div>
           </div>
@@ -367,20 +315,21 @@ export default function TerminologyMap({ onSelectResource }) {
           padding: '10px 14px',
           background: 'var(--surface-recessed)',
           borderRadius: '4px',
-          fontSize: '12px',
+          fontSize: '14px',
           color: 'var(--ink-secondary)',
           borderLeft: '3px solid var(--amber)',
           display: 'flex',
           alignItems: 'baseline',
           gap: '8px'
         }}>
-          <strong style={{ color: 'var(--amber)', fontFamily: 'var(--font-mono)', fontSize: '10px', textTransform: 'uppercase', flexShrink: 0 }}>
-            INTEROP CHALLENGE:
+          <strong style={{ color: 'var(--amber)', fontFamily: 'var(--font-mono)', fontSize: '13px', flexShrink: 0 }}>
+            Why it matters:
           </strong>
           <span>{selectedExample.challenge}</span>
         </div>
       </div>
 
+      <More title="The four code systems">
       {/* 3. Hairline 4-Authority Strip (Replaces separate card grid) */}
       <div style={{
         display: 'grid',
@@ -401,14 +350,14 @@ export default function TerminologyMap({ onSelectResource }) {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, color: 'var(--spruce)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--spruce)' }}>
                 {sys.system}
               </span>
-              <span style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                 {sys.authority}
               </span>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', lineHeight: 1.4, minHeight: '34px' }}>
+            <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', lineHeight: 1.4, minHeight: '34px' }}>
               {sys.role}
             </div>
             <div style={{ 
@@ -417,7 +366,7 @@ export default function TerminologyMap({ onSelectResource }) {
               background: 'var(--surface-recessed)', 
               borderRadius: '3px', 
               fontFamily: 'var(--font-mono)', 
-              fontSize: '10px', 
+              fontSize: '13px', 
               color: 'var(--ink-primary)' 
             }}>
               {sys.example}
@@ -425,7 +374,9 @@ export default function TerminologyMap({ onSelectResource }) {
           </div>
         ))}
       </div>
+      </More>
 
+      <More title={`All ${catalog.length} codes in HealthGraph`}>
       {/* 4. Open Searchable Catalog (Canvas List) */}
       <div style={{ marginTop: '24px' }}>
         <div style={{
@@ -439,14 +390,14 @@ export default function TerminologyMap({ onSelectResource }) {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '22px', fontWeight: 400, margin: 0, color: 'var(--ink-primary)' }}>
-                Standard Terminology Catalog
+                The code list
               </h2>
-              <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                {filteredCatalog.length} {filteredCatalog.length === 1 ? 'ENTRY' : 'ENTRIES'}
+              <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}>
+                {filteredCatalog.length} {filteredCatalog.length === 1 ? 'code' : 'codes'}
               </span>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--ink-muted)', marginTop: '2px' }}>
-              Curated local cross-walk records showing system canonical URIs, concepts, and interop challenges.
+            <div style={{ fontSize: '14px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+              What each code means, and what goes wrong without it.
             </div>
           </div>
 
@@ -460,7 +411,7 @@ export default function TerminologyMap({ onSelectResource }) {
                   style={{
                     padding: '3px 8px',
                     borderRadius: '4px',
-                    fontSize: '10px',
+                    fontSize: '13px',
                     fontFamily: 'var(--font-mono)',
                     background: selectedSystem === s ? 'var(--spruce-light)' : 'transparent',
                     color: selectedSystem === s ? 'var(--spruce)' : 'var(--ink-secondary)',
@@ -469,7 +420,7 @@ export default function TerminologyMap({ onSelectResource }) {
                     fontWeight: selectedSystem === s ? 600 : 400
                   }}
                 >
-                  {s}
+                  {s === 'ALL' ? 'All' : s}
                 </button>
               ))}
             </div>
@@ -495,7 +446,7 @@ export default function TerminologyMap({ onSelectResource }) {
                   background: 'transparent',
                   outline: 'none',
                   width: '100%',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   fontFamily: 'inherit'
                 }}
               />
@@ -507,16 +458,16 @@ export default function TerminologyMap({ onSelectResource }) {
         <table className="open-table" style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th style={{ width: '180px' }}>SYSTEM &amp; URI</th>
-              <th style={{ width: '140px' }}>CODE</th>
-              <th style={{ width: '220px' }}>FHIR BINDING</th>
-              <th>CLINICAL CONCEPT &amp; INTEROPERABILITY CHALLENGE</th>
+              <th style={{ width: '180px' }}>System</th>
+              <th style={{ width: '140px' }}>Code</th>
+              <th style={{ width: '220px' }}>Used in</th>
+              <th>What it means</th>
             </tr>
           </thead>
           <tbody>
             {filteredCatalog.length === 0 ? (
               <tr>
-                <td colSpan="4" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+                <td colSpan="4" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '14px' }}>
                   No terminology entries match the current query.
                 </td>
               </tr>
@@ -524,28 +475,28 @@ export default function TerminologyMap({ onSelectResource }) {
               filteredCatalog.map((item, idx) => (
                 <tr key={`${item.system}-${item.code}-${idx}`}>
                   <td style={{ verticalAlign: 'top', paddingTop: '14px' }}>
-                    <span className="badge badge-neutral" style={{ fontSize: '9px', fontWeight: 600, display: 'inline-block', marginBottom: '3px' }}>
+                    <span className="badge badge-neutral" style={{ fontSize: '13px', fontWeight: 600, display: 'inline-block', marginBottom: '3px' }}>
                       {item.systemName}
                     </span>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--ink-muted)', wordBreak: 'break-all' }}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--ink-muted)', wordBreak: 'break-all' }}>
                       {item.system}
                     </div>
                   </td>
                   <td style={{ verticalAlign: 'top', paddingTop: '14px' }}>
-                    <code style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                    <code style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                       {item.code}
                     </code>
                   </td>
                   <td style={{ verticalAlign: 'top', paddingTop: '14px' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--spruce)' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--spruce)' }}>
                       {item.usedInResource}.{item.usedInField}
                     </span>
                   </td>
                   <td style={{ verticalAlign: 'top', paddingTop: '12px', paddingBottom: '14px' }}>
-                    <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--ink-primary)', marginBottom: '2px' }}>
+                    <div style={{ fontWeight: 600, fontSize: '15px', color: 'var(--ink-primary)', marginBottom: '2px' }}>
                       {item.display}
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+                    <div style={{ fontSize: '14px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
                       {item.clinicalMeaning}
                     </div>
                     <div style={{
@@ -553,11 +504,11 @@ export default function TerminologyMap({ onSelectResource }) {
                       padding: '6px 10px',
                       background: 'var(--surface-recessed)',
                       borderRadius: '4px',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       color: 'var(--ink-secondary)',
                       borderLeft: '2px solid var(--amber)'
                     }}>
-                      <strong style={{ color: 'var(--amber)', fontSize: '10px' }}>Interop Challenge: </strong>
+                      <strong style={{ color: 'var(--amber)', fontSize: '13px' }}>Without it: </strong>
                       {item.interopChallenge}
                     </div>
                   </td>
@@ -567,8 +518,9 @@ export default function TerminologyMap({ onSelectResource }) {
           </tbody>
         </table>
       </div>
-
-    </div>
+      </More>
+      </div>
+    </>
   );
 }
 

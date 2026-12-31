@@ -20,10 +20,10 @@ import {
   RefreshCw,
   Cpu
 } from 'lucide-react';
+import PageTop, { words } from './PageTop';
 import { api } from '../api';
 
-export default function EhrSimulator({ onSelectResource, setCurrentTab, selectedPatientId = 'PAT-VANCE-01' }) {
-  const [patientId, setPatientId] = useState(selectedPatientId);
+export default function EhrSimulator({ onSelectResource, setCurrentTab, selectedPatientId: patientId = 'PAT-VANCE-01' }) {
   // The cohort as the bundle holds it, so this screen can never show a patient who is not there.
   const [patients, setPatients] = useState([]);
   useEffect(() => {
@@ -31,7 +31,6 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
       .then(list => setPatients(list || []))
       .catch(() => {});
   }, []);
-  const [ehrTheme, setEhrTheme] = useState('epic'); // 'epic' | 'cerner'
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'chart' | 'json'
   const [patientCards, setPatientCards] = useState([]);
   const [orderCards, setOrderCards] = useState([]);
@@ -113,8 +112,6 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
     }
   };
 
-  const isEpic = ehrTheme === 'epic';
-
   // Read from the loaded patient record. Anything the record does not hold says so,
   // rather than borrowing a name, a ward or an allergy from nowhere.
   const current = patients.find(p => p.id === patientId);
@@ -130,118 +127,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
   };
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 20px', fontFamily: 'var(--font-sans)' }}>
-      {/* Top Banner & Control Deck */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px',
-        marginBottom: '20px',
-        padding: '16px 20px',
-        borderRadius: '12px',
-        background: 'rgba(255,255,255,0.85)',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid var(--border-medium)',
-        boxShadow: '0 4px 20px rgba(15,23,42,0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '10px',
-            background: isEpic ? '#4A0E4E' : '#0284C7',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#FFF',
-            boxShadow: isEpic ? '0 0 16px rgba(74, 14, 78, 0.35)' : '0 0 16px rgba(2, 132, 199, 0.35)'
-          }}>
-            <Monitor size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--ink-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-                Point-of-Care EHR Simulator & CDS Hooks 2.0 Studio
-              </h1>
-              <span style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono)',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                background: 'rgba(16, 185, 129, 0.12)',
-                color: '#059669',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                fontWeight: 600
-              }}>
-                HL7 CDS Hooks Active
-              </span>
-            </div>
-            <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Simulates a clinician&rsquo;s ordering workflow with pre-flight decision cards. Not connected to any real EHR.
-            </p>
-          </div>
-        </div>
-
-        {/* Controls: Theme & Patient Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--canvas-recessed)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border-hairline)' }}>
-            <button
-              onClick={() => setEhrTheme('epic')}
-              style={{
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                background: isEpic ? '#4A0E4E' : 'transparent',
-                color: isEpic ? '#FFF' : 'var(--ink-secondary)',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              Violet theme
-            </button>
-            <button
-              onClick={() => setEhrTheme('cerner')}
-              style={{
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                background: !isEpic ? '#0284C7' : 'transparent',
-                color: !isEpic ? '#FFF' : 'var(--ink-secondary)',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              Blue theme
-            </button>
-          </div>
-
-          <select
-            value={patientId}
-            onChange={(e) => setPatientId(e.target.value)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-medium)',
-              background: '#FFF',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--ink-primary)',
-              cursor: 'pointer'
-            }}
-          >
-            {patients.map(p => (
-              <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
+    <>
+      <PageTop tab="ehr-sim" lead="A practice screen for ordering medicines. Tick an order, and the rules answer before it is signed. It is not connected to any real hospital system." />
+      <div className="rec-wrap page-body">
       {/* 3D Perspective Monitor Shell */}
       <div style={{
         perspective: '1200px',
@@ -250,16 +138,13 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
         <div style={{
           borderRadius: '14px',
           overflow: 'hidden',
-          background: isEpic ? '#1E1B24' : '#0F172A',
-          border: isEpic ? '2px solid rgba(147, 51, 234, 0.3)' : '2px solid rgba(56, 189, 248, 0.3)',
-          boxShadow: isEpic 
-            ? '0 24px 60px rgba(74, 14, 78, 0.25), 0 0 30px rgba(147, 51, 234, 0.1)' 
-            : '0 24px 60px rgba(2, 132, 199, 0.25), 0 0 30px rgba(56, 189, 248, 0.1)',
+          background: '#0B2A30',
+          border: '2px solid rgba(13, 148, 136, 0.3)',
           transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
         }}>
           {/* EHR Top Header Bar */}
           <div style={{
-            background: isEpic ? '#2E1534' : '#1E293B',
+            background: '#0B2A30',
             padding: '10px 18px',
             borderBottom: '1px solid rgba(255,255,255,0.1)',
             display: 'flex',
@@ -270,37 +155,19 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <span style={{
                 fontWeight: 800,
-                fontSize: '13px',
-                letterSpacing: '0.04em',
+                fontSize: '15px',
                 fontFamily: 'var(--font-mono)',
-                color: isEpic ? '#E879F9' : '#38BDF8'
+                color: '#5EEAD4'
               }}>
-                SIMULATED EHR // TEST PATIENTS ONLY
+                Practice screen, made-up patients only
               </span>
-              <span style={{ fontSize: '12px', opacity: 0.7 }}>• Session: DR-REED-9041</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono)',
-                color: '#34D399',
-                background: 'rgba(52, 211, 153, 0.15)',
-                padding: '2px 8px',
-                borderRadius: '4px'
-              }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#34D399', boxShadow: '0 0 6px #34D399' }} />
-                CDS Hooks Engine: ONLINE
-              </span>
-            </div>
           </div>
 
           {/* Patient Banner Bar */}
           <div style={{
-            background: isEpic ? '#3B1D42' : '#334155',
+            background: '#0B2A30',
             padding: '12px 18px',
             display: 'flex',
             alignItems: 'center',
@@ -320,16 +187,16 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontWeight: 700,
-                fontSize: '14px'
+                fontSize: '15px'
               }}>
                 {patientDemographics.name.split(' ').map(n => n[0]).join('')}
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '16px', fontWeight: 700 }}>{patientDemographics.name}</span>
-                  <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', opacity: 0.8 }}>{patientDemographics.mrn}</span>
+                  <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', opacity: 0.8 }}>{patientDemographics.mrn}</span>
                   <span style={{
-                    fontSize: '10px',
+                    fontSize: '13px',
                     fontFamily: 'var(--font-mono)',
                     padding: '1px 6px',
                     borderRadius: '3px',
@@ -340,7 +207,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                     {patientDemographics.code}
                   </span>
                 </div>
-                <div style={{ fontSize: '11px', opacity: 0.75, display: 'flex', gap: '12px', marginTop: '2px' }}>
+                <div style={{ fontSize: '13px', opacity: 0.75, display: 'flex', gap: '12px', marginTop: '2px' }}>
                   <span>DOB: {patientDemographics.dob}</span>
                   <span>Sex: {patientDemographics.sex}</span>
                   <span>Loc: {patientDemographics.location}</span>
@@ -348,7 +215,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
               </div>
             </div>
 
-            <div style={{ fontSize: '11px', textAlign: 'right' }}>
+            <div style={{ fontSize: '13px', textAlign: 'right' }}>
               <div style={{ color: '#F87171', fontWeight: 600 }}>Allergies: {patientDemographics.allergies}</div>
               <div style={{ opacity: 0.8 }}>Attending: {patientDemographics.attending}</div>
             </div>
@@ -358,7 +225,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1.1fr) minmax(360px, 1fr)', minHeight: '620px' }}>
             {/* Left Column: Clinician Order Desk */}
             <div style={{
-              background: isEpic ? '#18141F' : '#0B132B',
+              background: '#0B2A30',
               padding: '20px',
               borderRight: '1px solid rgba(255,255,255,0.08)',
               display: 'flex',
@@ -366,11 +233,11 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
               gap: '18px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#E2E8F0', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                  Clinical Order Entry (CPOE)
+                <span style={{ fontSize: '15px', fontWeight: 700, color: '#E2E8F0' }}>
+                  Choose orders
                 </span>
-                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>
-                  Select orders to trigger order-select hook
+                <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>
+                  Each tick runs the rules
                 </span>
               </div>
 
@@ -386,10 +253,10 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                         padding: '12px 14px',
                         borderRadius: '8px',
                         background: isSelected 
-                          ? (isEpic ? 'rgba(168, 85, 247, 0.22)' : 'rgba(14, 165, 233, 0.22)')
+                          ? 'rgba(13, 148, 136, 0.22)'
                           : 'rgba(255,255,255,0.03)',
                         border: isSelected 
-                          ? (isEpic ? '1px solid #C084FC' : '1px solid #38BDF8')
+                          ? '1px solid #5EEAD4'
                           : '1px solid rgba(255,255,255,0.08)',
                         cursor: 'pointer',
                         display: 'flex',
@@ -404,23 +271,23 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                           height: '18px',
                           borderRadius: '4px',
                           border: isSelected ? 'none' : '1px solid rgba(255,255,255,0.3)',
-                          background: isSelected ? (isEpic ? '#A855F7' : '#0284C7') : 'transparent',
+                          background: isSelected ? '#5EEAD4' : 'transparent',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           color: '#FFF',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 700
                         }}>
                           {isSelected && '✓'}
                         </div>
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#F8FAFC' }}>{item.name}</div>
-                          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{item.category}</div>
+                          <div style={{ fontSize: '15px', fontWeight: 600, color: '#F8FAFC' }}>{item.name}</div>
+                          <div style={{ fontSize: '13px', color: '#94A3B8' }}>{item.category}</div>
                         </div>
                       </div>
                       <span style={{
-                        fontSize: '10px',
+                        fontSize: '13px',
                         fontFamily: 'var(--font-mono)',
                         padding: '2px 8px',
                         borderRadius: '4px',
@@ -444,10 +311,10 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                 alignItems: 'center',
                 justifyContent: 'space-between'
               }}>
-                <div style={{ fontSize: '12px', color: signResult?.blocked ? '#FCA5A5' : '#94A3B8' }}>
+                <div style={{ fontSize: '14px', color: signResult?.blocked ? '#FCA5A5' : '#94A3B8' }}>
                   {signResult?.blocked
                     ? (signResult.error || 'Not signed: the check found a hard stop. See the cards on the right.')
-                    : `${selectedOrders.length} order${selectedOrders.length !== 1 ? 's' : ''} queued for signature`}
+                    : `${selectedOrders.length} order${selectedOrders.length !== 1 ? 's' : ''} waiting to be signed`}
                 </div>
                 <button
                   onClick={handleSignOrders}
@@ -462,9 +329,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                       ? '#B91C1C'
                       : signedState
                       ? '#10B981' 
-                      : (isEpic ? 'linear-gradient(135deg, #A855F7, #7E22CE)' : 'linear-gradient(135deg, #0284C7, #0369A1)'),
+                      : '#0F766E',
                     color: '#FFF',
-                    fontSize: '12px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     border: 'none',
                     cursor: selectedOrders.length === 0 ? 'not-allowed' : 'pointer',
@@ -476,14 +343,14 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                   <CheckCircle2 size={14} />
                   {signResult?.blocked
                     ? 'Blocked: not signed'
-                    : signedState ? 'Orders Signed & Transmitted' : 'Review & Sign (order-sign)'}
+                    : signedState ? 'Signed in this practice screen' : 'Check and sign'}
                 </button>
               </div>
             </div>
 
             {/* Right Column: Live CDS Hooks 2.0 Card Feed */}
             <div style={{
-              background: isEpic ? '#130F1A' : '#080E1E',
+              background: '#071B21',
               padding: '20px',
               display: 'flex',
               flexDirection: 'column',
@@ -492,9 +359,9 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Cpu size={16} color="#38BDF8" />
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#E2E8F0', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                    Active CDS Decision Cards
+                  <Cpu size={16} color="#5EEAD4" />
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#E2E8F0' }}>
+                    What the rules say
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -506,12 +373,12 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                       borderRadius: '4px',
                       padding: '3px 8px',
                       color: '#94A3B8',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontFamily: 'var(--font-mono)',
                       cursor: 'pointer'
                     }}
                   >
-                    {activeCardView === 'formatted' ? '<> JSON Spec' : 'Formatted Cards'}
+                    {activeCardView === 'formatted' ? 'Show raw answer' : 'Show cards'}
                   </button>
                 </div>
               </div>
@@ -523,7 +390,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                   padding: '14px',
                   borderRadius: '8px',
                   fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   color: '#A7F3D0',
                   overflowX: 'auto',
                   border: '1px solid rgba(255,255,255,0.1)'
@@ -559,22 +426,22 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             {isCrit ? <ShieldAlert size={16} color={accentColor} /> : isWarn ? <AlertCircle size={16} color={accentColor} /> : <CheckCircle2 size={16} color={accentColor} />}
-                            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: accentColor, textTransform: 'uppercase' }}>
-                              Hook: order-select • {card.indicator}
+                            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: accentColor }}>
+                              About this order: {words(card.indicator)}
                             </span>
                           </div>
                           {card.source && (
-                            <span style={{ fontSize: '10px', color: '#94A3B8', fontFamily: 'var(--font-mono)' }}>
+                            <span style={{ fontSize: '13px', color: '#94A3B8', fontFamily: 'var(--font-mono)' }}>
                               Source: {card.source.label}
                             </span>
                           )}
                         </div>
 
-                        <div style={{ fontSize: '14px', fontWeight: 700, color: '#F8FAFC' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
                           {card.summary}
                         </div>
 
-                        <div style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: '1.5' }}>
+                        <div style={{ fontSize: '14px', color: '#CBD5E1', lineHeight: '1.5' }}>
                           {card.detail}
                         </div>
 
@@ -598,7 +465,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                                   background: 'rgba(255,255,255,0.08)',
                                   border: '1px solid rgba(255,255,255,0.15)',
                                   color: '#FFF',
-                                  fontSize: '12px',
+                                  fontSize: '14px',
                                   fontWeight: 600,
                                   cursor: 'pointer',
                                   textAlign: 'left',
@@ -606,7 +473,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                                 }}
                               >
                                 <span>{sug.label}</span>
-                                <Plus size={14} color="#38BDF8" />
+                                <Plus size={14} color="#5EEAD4" />
                               </button>
                             ))}
                           </div>
@@ -625,16 +492,16 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                                   gap: '6px',
                                   padding: '6px 12px',
                                   borderRadius: '6px',
-                                  background: isEpic ? '#9333EA' : '#0284C7',
+                                  background: '#0F766E',
                                   color: '#FFF',
-                                  fontSize: '11px',
+                                  fontSize: '13px',
                                   fontWeight: 700,
                                   border: 'none',
                                   cursor: 'pointer'
                                 }}
                               >
                                 <ExternalLink size={12} />
-                                {link.label} (SMART OAuth Launch)
+                                {link.label}
                               </button>
                             ))}
                           </div>
@@ -647,8 +514,8 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                   {patientCards.map(card => {
                     const isWarn = card.indicator === 'warning';
                     const isCrit = card.indicator === 'critical';
-                    const accentColor = isCrit ? '#EF4444' : isWarn ? '#F59E0B' : '#38BDF8';
-                    const bgGlow = isCrit ? 'rgba(239, 68, 68, 0.08)' : isWarn ? 'rgba(245, 158, 11, 0.08)' : 'rgba(56, 189, 248, 0.08)';
+                    const accentColor = isCrit ? '#EF4444' : isWarn ? '#F59E0B' : '#5EEAD4';
+                    const bgGlow = isCrit ? 'rgba(239, 68, 68, 0.08)' : isWarn ? 'rgba(245, 158, 11, 0.08)' : 'rgba(13, 148, 136, 0.08)';
 
                     return (
                       <motion.div
@@ -669,22 +536,22 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <Activity size={16} color={accentColor} />
-                            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: accentColor, textTransform: 'uppercase' }}>
-                              Hook: patient-view • {card.indicator}
+                            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: accentColor }}>
+                              About this patient: {words(card.indicator)}
                             </span>
                           </div>
                           {card.source && (
-                            <span style={{ fontSize: '10px', color: '#94A3B8', fontFamily: 'var(--font-mono)' }}>
+                            <span style={{ fontSize: '13px', color: '#94A3B8', fontFamily: 'var(--font-mono)' }}>
                               Source: {card.source.label}
                             </span>
                           )}
                         </div>
 
-                        <div style={{ fontSize: '14px', fontWeight: 700, color: '#F8FAFC' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
                           {card.summary}
                         </div>
 
-                        <div style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: '1.5' }}>
+                        <div style={{ fontSize: '14px', color: '#CBD5E1', lineHeight: '1.5' }}>
                           {card.detail}
                         </div>
 
@@ -702,12 +569,12 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                                   background: 'rgba(255,255,255,0.06)',
                                   border: '1px solid rgba(255,255,255,0.1)',
                                   color: '#FFF',
-                                  fontSize: '12px',
+                                  fontSize: '14px',
                                   fontWeight: 600
                                 }}
                               >
                                 <span>{sug.label}</span>
-                                <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#34D399' }}>Actionable</span>
+                                <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: '#34D399' }}>Suggested</span>
                               </div>
                             ))}
                           </div>
@@ -727,7 +594,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
                                   borderRadius: '6px',
                                   background: 'rgba(255,255,255,0.12)',
                                   color: '#FFF',
-                                  fontSize: '11px',
+                                  fontSize: '13px',
                                   fontWeight: 600,
                                   border: '1px solid rgba(255,255,255,0.2)',
                                   cursor: 'pointer'
@@ -748,6 +615,7 @@ export default function EhrSimulator({ onSelectResource, setCurrentTab, selected
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

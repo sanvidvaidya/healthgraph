@@ -16,201 +16,78 @@ import {
   Search,
   Database
 } from 'lucide-react';
+import PageTop, { words } from './PageTop';
 import { api } from '../api';
 
 const PRESET_QUERIES = [
   {
     id: "prior_auth",
-    label: "Do the records meet the SGLT2 coverage criteria?",
+    label: "Would her records meet the insurance rules for Jardiance?",
     type: "prior_auth",
     patient: "PAT-VANCE-01"
   },
   {
     id: "ckd_med_safety",
-    label: "How does kidney function constrain this patient's medicines?",
+    label: "How does kidney function limit the medicines?",
     type: "ckd_med_safety",
     patient: "PAT-VANCE-01"
   },
   {
     id: "stemi_cabg",
-    label: "What does the record show about a heart attack and bypass?",
+    label: "What does it show about a heart attack and bypass?",
     type: "cabg",
     patient: "PAT-THORNE-02"
   },
   {
     id: "general_provenance",
-    label: "What is in this record, and does every reference resolve?",
+    label: "What is in this record, and does every link work?",
     type: "general",
     patient: "PAT-VANCE-01"
   }
 ];
 
-export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 'PAT-VANCE-01' }) {
-  const [patientId, setPatientId] = useState(selectedPatientId);
-  const [activeQueryKey, setActiveQueryKey] = useState("prior_auth");
+export default function ClinicalCopilot({ onSelectResource, selectedPatientId: patientId = 'PAT-VANCE-01', setSelectedPatientId }) {
+  const [query, setQuery] = useState(PRESET_QUERIES[0]);
   const [customQueryText, setCustomQueryText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
-  // Patients come from the loaded bundle, so the list can never name someone who is not there.
-  const [patients, setPatients] = useState([]);
-
+  // One effect asks, whoever or whatever changed. Asking from the button as well sent two
+  // questions at once, and the older answer could land last.
   useEffect(() => {
-    api.getPatients()
-      .then(list => setPatients((list || []).map(p => ({ id: p.id, name: p.name || p.id }))))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    setPatientId(selectedPatientId);
-  }, [selectedPatientId]);
-
-  const runQuery = async (queryType, customText = "") => {
+    let current = true;
     setIsLoading(true);
-    try {
-      const res = await api.queryClinicalCopilot(patientId, queryType, customText);
-      setResult(res);
-      setSelectedNode(null);
-    } catch (err) {
-      console.error("Copilot query failed:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    runQuery("prior_auth");
-  }, [patientId]);
+    api.queryClinicalCopilot(patientId, query.type, query.text || '')
+      .then((res) => { if (current) { setResult(res); setSelectedNode(null); } })
+      .catch((err) => console.error("Copilot query failed:", err))
+      .finally(() => { if (current) setIsLoading(false); });
+    return () => { current = false; };
+  }, [patientId, query]);
 
   const handleSelectPreset = (preset) => {
-    setActiveQueryKey(preset.id);
-    setPatientId(preset.patient);
-    runQuery(preset.type);
+    setQuery(preset);
+    setSelectedPatientId?.(preset.patient);
   };
 
   const handleCustomSubmit = (e) => {
     e.preventDefault();
     if (!customQueryText.trim()) return;
-    setActiveQueryKey("custom");
-    runQuery("custom", customQueryText);
+    setQuery({ id: "custom", type: "custom", text: customQueryText });
   };
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 20px', fontFamily: 'var(--font-sans)' }}>
-      {/* Header Deck */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px',
-        marginBottom: '20px',
-        padding: '16px 20px',
-        borderRadius: '12px',
-        background: 'rgba(255,255,255,0.85)',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid var(--border-medium)',
-        boxShadow: '0 4px 20px rgba(15,23,42,0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #6366F1, #4F46E5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#FFF',
-            boxShadow: '0 0 20px rgba(99, 102, 241, 0.35)'
-          }}>
-            <Sparkles size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--ink-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-                Deterministic Graph-RAG Clinical Reasoning Copilot
-              </h1>
-              <span style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono)',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                background: 'rgba(99, 102, 241, 0.12)',
-                color: '#4F46E5',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
-                fontWeight: 600
-              }}>
-                Answers built only from the loaded records
-              </span>
-            </div>
-            <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Walks this patient's own records to answer a question, and shows every record it used. It writes no text in advance and makes no clinical judgement.
-            </p>
-          </div>
+    <>
+      <PageTop tab="copilot" lead="Pick a question. The answer is built only from this patient's records, and shows every record it used. It makes no medical judgement.">
+        <div className="rec-orders" role="group" aria-label="Question">
+          {PRESET_QUERIES.map((q) => <button key={q.id} aria-pressed={query.id === q.id} onClick={() => handleSelectPreset(q)}>{q.label}</button>)}
         </div>
-
-        {/* Patient Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ink-secondary)' }}>Subject:</span>
-          <select
-            value={patientId}
-            onChange={(e) => setPatientId(e.target.value)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-medium)',
-              background: '#FFF',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--ink-primary)',
-              cursor: 'pointer'
-            }}
-          >
-            {patients.map(p => (
-              <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Preset Queries Ribbon */}
-      <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', marginBottom: '20px', paddingBottom: '4px' }}>
-        {PRESET_QUERIES.map(q => {
-          const isActive = activeQueryKey === q.id;
-          return (
-            <button
-              key={q.id}
-              onClick={() => handleSelectPreset(q)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 14px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 600,
-                border: isActive ? '1px solid #6366F1' : '1px solid var(--border-medium)',
-                background: isActive ? 'rgba(99, 102, 241, 0.08)' : '#FFF',
-                color: isActive ? '#4F46E5' : 'var(--ink-primary)',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer',
-                boxShadow: isActive ? '0 2px 8px rgba(99, 102, 241, 0.15)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Bot size={14} color={isActive ? '#4F46E5' : 'var(--ink-muted)'} />
-              <span>{q.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
+      </PageTop>
+      <div className="rec-wrap page-body">
       {/* Main Workspace: 2-Column (Graph Visualization on Left, Clinical Reasoning on Right) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(380px, 1.2fr) minmax(360px, 1fr)', gap: '20px' }}>
         {/* Left Column: Visual Causal Knowledge Subgraph */}
         <div style={{
-          background: '#0B132B',
+          background: '#0B2A30',
           borderRadius: '12px',
           border: '1px solid rgba(255,255,255,0.1)',
           padding: '20px',
@@ -221,14 +98,14 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Database size={16} color="#38BDF8" />
-              <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#38BDF8', letterSpacing: '0.04em' }}>
-                CAUSAL SUBGRAPH TRAVERSAL
+              <Database size={16} color="#5EEAD4" />
+              <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#5EEAD4' }}>
+                The records it followed
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{
-                fontSize: '10px',
+                fontSize: '13px',
                 fontFamily: 'var(--font-mono)',
                 padding: '2px 8px',
                 borderRadius: '4px',
@@ -237,8 +114,8 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                 border: '1px solid rgba(52, 211, 153, 0.3)'
               }}>
                 {result?.groundingCheck
-                  ? `${result.groundingCheck.citationsResolved}/${result.groundingCheck.citationsChecked} citations resolve`
-                  : 'Citations unchecked'}
+                  ? `${result.groundingCheck.citationsResolved}/${result.groundingCheck.citationsChecked} records found`
+                  : 'Not checked yet'}
               </span>
             </div>
           </div>
@@ -248,7 +125,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
             flex: 1,
             minHeight: '440px',
             position: 'relative',
-            background: 'radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 70%)',
+            background: 'radial-gradient(circle at 50% 50%, rgba(13, 148, 136, 0.08) 0%, transparent 70%)',
             borderRadius: '8px',
             border: '1px solid rgba(255,255,255,0.06)',
             display: 'flex',
@@ -259,8 +136,8 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
           }}>
             {isLoading ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', color: '#94A3B8' }}>
-                <Sparkles size={32} className="animate-spin" color="#6366F1" />
-                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)' }}>Tracing knowledge graph paths...</span>
+                <Sparkles size={32} className="animate-spin" color="#0F766E" />
+                <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)' }}>Following the records.</span>
               </div>
             ) : result?.nodes ? (
               <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -284,13 +161,13 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                           maxWidth: '440px',
                           padding: '12px 16px',
                           borderRadius: '8px',
-                          background: isSelected ? 'rgba(99, 102, 241, 0.25)' : 'rgba(255,255,255,0.04)',
-                          border: isSelected ? '1px solid #818CF8' : '1px solid rgba(255,255,255,0.12)',
+                          background: isSelected ? 'rgba(13, 148, 136, 0.25)' : 'rgba(255,255,255,0.04)',
+                          border: isSelected ? '1px solid #5EEAD4' : '1px solid rgba(255,255,255,0.12)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           cursor: 'pointer',
-                          boxShadow: isSelected ? '0 0 20px rgba(99, 102, 241, 0.3)' : 'none',
+                          boxShadow: isSelected ? '0 0 20px rgba(13, 148, 136, 0.3)' : 'none',
                           transition: 'all 0.15s ease'
                         }}
                       >
@@ -299,23 +176,23 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                             width: '24px',
                             height: '24px',
                             borderRadius: '4px',
-                            background: node.type === 'Patient' ? '#0D9488' : node.type === 'Condition' ? '#EF4444' : node.type === 'Observation' ? '#3B82F6' : '#8B5CF6',
+                            background: node.type === 'Patient' ? '#0D9488' : node.type === 'Condition' ? '#EF4444' : node.type === 'Observation' ? '#0F766E' : '#5EEAD4',
                             color: '#FFF',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 700
                           }}>
                             {node.type[0]}
                           </div>
                           <div>
-                            <div style={{ fontSize: '13px', fontWeight: 600, color: '#F8FAFC' }}>{node.label}</div>
-                            <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>{node.id}</div>
+                            <div style={{ fontSize: '15px', fontWeight: 600, color: '#F8FAFC' }}>{node.label}</div>
+                            <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>{node.id}</div>
                           </div>
                         </div>
 
-                        <span style={{ fontSize: '11px', color: '#38BDF8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: '13px', color: '#5EEAD4', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           Inspect <ExternalLink size={12} />
                         </span>
                       </motion.div>
@@ -327,13 +204,13 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                           alignItems: 'center',
                           gap: '6px',
                           padding: '6px 0',
-                          color: '#A5B4FC',
+                          color: '#5EEAD4',
                           fontFamily: 'var(--font-mono)',
-                          fontSize: '10px'
+                          fontSize: '13px'
                         }}>
-                          <span style={{ height: '14px', width: '1px', background: '#4F46E5', display: 'inline-block' }} />
+                          <span style={{ height: '14px', width: '1px', background: '#0F766E', display: 'inline-block' }} />
                           <span>↳ {edge.predicate.replace(/_/g, ' ')}</span>
-                          <span style={{ height: '14px', width: '1px', background: '#4F46E5', display: 'inline-block' }} />
+                          <span style={{ height: '14px', width: '1px', background: '#0F766E', display: 'inline-block' }} />
                         </div>
                       )}
                     </div>
@@ -357,12 +234,12 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={18} color="#059669" />
-                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>
-                  {result?.verdict || "NO VERDICT"}
+                <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#059669' }}>
+                  {words(result?.verdict) || "No answer yet"}
                 </span>
               </div>
               <span style={{
-                fontSize: '11px',
+                fontSize: '13px',
                 fontFamily: 'var(--font-mono)',
                 background: 'rgba(16, 185, 129, 0.1)',
                 color: '#059669',
@@ -371,19 +248,19 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                 fontWeight: 600
               }}>
                 {result?.groundingCheck?.citationsMissing?.length
-                  ? `${result.groundingCheck.citationsMissing.length} citation(s) missing`
-                  : 'Every citation read back from the bundle'}
+                  ? `${result.groundingCheck.citationsMissing.length} record(s) missing`
+                  : 'Every record it names was found'}
               </span>
             </div>
 
-            <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)', margin: '0 0 10px 0', lineHeight: '1.4' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink-primary)', margin: '0 0 10px 0', lineHeight: '1.4' }}>
               {result?.thesis}
             </h3>
 
             {/* Step-by-Step Evidence Traversal */}
             <div style={{ marginTop: '16px' }}>
-              <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                Causal Evidence Chain:
+              <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: '8px' }}>
+                How it got there
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {result?.clinicalEvidenceChain?.map((step, idx) => (
@@ -394,7 +271,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                       borderRadius: '6px',
                       background: 'var(--canvas-bg)',
                       border: '1px solid var(--border-hairline)',
-                      fontSize: '12px',
+                      fontSize: '14px',
                       color: 'var(--ink-primary)',
                       lineHeight: '1.5'
                     }}
@@ -407,11 +284,11 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
 
             {result?.unmetCriteria?.length > 0 && (
               <div style={{ marginTop: '16px', padding: '12px 14px', borderRadius: '6px', background: 'var(--amber-light)', border: '1px solid var(--amber)' }}>
-                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--amber)', marginBottom: '6px', textTransform: 'uppercase' }}>
-                  Not evidenced in these records:
+                <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--amber)', marginBottom: '6px' }}>
+                  Not shown in these records
                 </div>
                 {result.unmetCriteria.map((u, idx) => (
-                  <div key={idx} style={{ fontSize: '12px', color: 'var(--ink-primary)', lineHeight: 1.5 }}>- {u}</div>
+                  <div key={idx} style={{ fontSize: '14px', color: 'var(--ink-primary)', lineHeight: 1.5 }}>- {u}</div>
                 ))}
               </div>
             )}
@@ -419,8 +296,8 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
             {/* Clickable Citations */}
             {result?.citations && result.citations.length > 0 && (
               <div style={{ marginTop: '20px' }}>
-                <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                  Verified FHIR Graph Citations:
+                <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: '8px' }}>
+                  Open the records it used
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {result.citations.map((c, idx) => (
@@ -433,10 +310,10 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
                         gap: '6px',
                         padding: '6px 12px',
                         borderRadius: '6px',
-                        background: '#EEF2FF',
-                        border: '1px solid #C7D2FE',
-                        color: '#4338CA',
-                        fontSize: '11px',
+                        background: '#E6FFFA',
+                        border: '1px solid #5EEAD4',
+                        color: '#0F766E',
+                        fontSize: '13px',
                         fontFamily: 'var(--font-mono)',
                         fontWeight: 600,
                         cursor: 'pointer'
@@ -457,13 +334,13 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
               type="text"
               value={customQueryText}
               onChange={(e) => setCustomQueryText(e.target.value)}
-              placeholder="Ask custom clinical question (e.g. Why does patient qualify for Jardiance?)..."
+              placeholder="Ask your own question about this record"
               style={{
                 flex: 1,
                 padding: '12px 16px',
                 borderRadius: '8px',
                 border: '1px solid var(--border-medium)',
-                fontSize: '13px',
+                fontSize: '15px',
                 color: 'var(--ink-primary)',
                 outline: 'none'
               }}
@@ -474,7 +351,7 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
               style={{
                 padding: '0 20px',
                 borderRadius: '8px',
-                background: '#4F46E5',
+                background: '#0F766E',
                 color: '#FFF',
                 border: 'none',
                 fontWeight: 600,
@@ -486,11 +363,12 @@ export default function ClinicalCopilot({ onSelectResource, selectedPatientId = 
               }}
             >
               <Send size={14} />
-              <span>Query</span>
+              <span>Ask</span>
             </button>
           </form>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

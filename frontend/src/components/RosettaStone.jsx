@@ -27,11 +27,12 @@ import {
   Database,
   ArrowRightLeft
 } from 'lucide-react';
+import PageTop, { More } from './PageTop';
 import { api } from '../api';
 
 const PRESETS = {
   hl7_adt: {
-    label: "HL7 v2 ADT^A08 (Patient Demographics & Encounter)",
+    label: "Patient details and a visit (HL7 v2 ADT)",
     format: "hl7v2",
     code: `MSH|^~\\&|EPIC|HOSPITAL|HEALTHGRAPH|CENTRAL|20240412103000||ADT^A08|MSG001|P|2.5.1
 PID|1||MRN1002384^^^HOSPITAL||HALE^JONAS||19660412|M|||123 PINE ST^^SPRINGFIELD^MA^01103
@@ -41,7 +42,7 @@ OBX|1|NM|4548-4^Hemoglobin A1c^LN||7.0|%|4.0-5.6|H|||F
 ZPV|1|VIP-PATIENT-FLAG|ROOM-SUITE-402`
   },
   hl7_oru: {
-    label: "HL7 v2 ORU^R01 (Serial Diagnostic Lab Results)",
+    label: "Lab results (HL7 v2 ORU)",
     format: "hl7v2",
     code: `MSH|^~\\&|ROCHE_COBAS|METRO_LAB|HEALTHGRAPH|CENTRAL|20240412111500||ORU^R01|MSG002|P|2.5.1
 PID|1||MRN1002384^^^HOSPITAL||HALE^JONAS||19660412|M
@@ -52,7 +53,7 @@ OBX|3|NM|2160-0^Creatinine [Mass/volume] in Serum^LN||1.4|mg/dL|0.7-1.3|H|||F
 NTE|1|L|Patient advised to maintain hydration prior to repeat renal panel.`
   },
   hl7_rde: {
-    label: "HL7 v2 RDE^O11 (Pharmacy Dispense Order)",
+    label: "Pharmacy order (HL7 v2 RDE)",
     format: "hl7v2",
     code: `MSH|^~\\&|PHARMACY_SYS|DISPENSE|HEALTHGRAPH|CENTRAL|20240412120000||RDE^O11|MSG003|P|2.5.1
 PID|1||MRN1002384^^^HOSPITAL||HALE^JONAS||19660412|M
@@ -61,7 +62,7 @@ RXO|6809^Metformin HCl 1000 MG Oral Tablet^RxNorm|1000|mg||TAB||Oral
 DG1|1||E11.9^Type 2 diabetes mellitus^I10`
   },
   ccda_ccd: {
-    label: "C-CDA R2.1 Continuity of Care Document (CCD XML)",
+    label: "Care summary (C-CDA XML)",
     format: "ccda",
     code: `<?xml version="1.0" encoding="UTF-8"?>
 <ClinicalDocument xmlns="urn:hl7-org:v3">
@@ -244,128 +245,17 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
   }, [audit, filterAudit]);
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 20px', fontFamily: 'var(--font-sans)' }}>
-      {/* Header Deck */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px',
-        marginBottom: '20px',
-        padding: '16px 20px',
-        borderRadius: '12px',
-        background: 'rgba(255,255,255,0.85)',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid var(--border-medium)',
-        boxShadow: '0 4px 20px rgba(15,23,42,0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #0D9488, #059669)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#FFF',
-            boxShadow: '0 0 20px rgba(13, 148, 136, 0.35)'
-          }}>
-            <ArrowRightLeft size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--ink-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-                Legacy-to-FHIR "Rosetta Stone" & Semantic Crosswalk Studio
-              </h1>
-              <span style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono)',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                background: 'rgba(13, 148, 136, 0.12)',
-                color: '#0D9488',
-                border: '1px solid rgba(13, 148, 136, 0.3)',
-                fontWeight: 600
-              }}>
-                HL7 v2 & C-CDA to US Core R4
-              </span>
-            </div>
-            <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-              Visual bi-directional translation chamber with interactive segment deconstruction, live semantic diffs, and data loss detection.
-            </p>
-          </div>
-        </div>
-
-        {/* View Mode & Preset Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {/* Visual vs Raw Code Toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--canvas-recessed)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border-hairline)' }}>
-            <button
-              onClick={() => setDisplayMode('visual')}
-              style={{
-                padding: '4px 12px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                background: displayMode === 'visual' ? '#0D9488' : 'transparent',
-                color: displayMode === 'visual' ? '#FFF' : 'var(--ink-secondary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Eye size={13} />
-              <span>Visual Crosswalk</span>
-            </button>
-            <button
-              onClick={() => setDisplayMode('raw')}
-              style={{
-                padding: '4px 12px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                background: displayMode === 'raw' ? '#0F172A' : 'transparent',
-                color: displayMode === 'raw' ? '#FFF' : 'var(--ink-secondary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Code2 size={13} />
-              <span>Raw Code View</span>
-            </button>
-          </div>
-
-          {/* Preset Selector */}
-          <select
-            value={selectedPresetKey}
-            onChange={(e) => handleSelectPreset(e.target.value)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-medium)',
-              background: '#FFF',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--ink-primary)',
-              cursor: 'pointer'
-            }}
-          >
-            {Object.entries(PRESETS).map(([key, val]) => (
-              <option key={key} value={key}>{val.label}</option>
-            ))}
+    <>
+      <PageTop tab="rosetta" lead="Many hospitals still send older message formats. This turns one into modern FHIR records, and shows what was kept, guessed or lost.">
+        <div className="rec-orders" role="group" aria-label="Message and view">
+          <select aria-label="Sample message" value={selectedPresetKey} onChange={(e) => handleSelectPreset(e.target.value)}>
+            {Object.entries(PRESETS).map(([key, val]) => <option key={key} value={key}>{val.label}</option>)}
           </select>
+          <button aria-pressed={displayMode === 'visual'} onClick={() => setDisplayMode('visual')}>Side by side</button>
+          <button aria-pressed={displayMode === 'raw'} onClick={() => setDisplayMode('raw')}>Raw text</button>
         </div>
-      </div>
-
+      </PageTop>
+      <div className="rec-wrap page-body">
       {/* ========================================================================= */}
       {/* MODE A: VISUAL INTERACTIVE CROSSWALK (Default Rich 3D Visual Experience) */}
       {/* ========================================================================= */}
@@ -386,12 +276,12 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Layers size={16} color="#0D9488" />
-                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                  {format === 'ccda' ? 'C-CDA XML Elements' : 'HL7 v2 Message Segments'}
+                <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  {format === 'ccda' ? 'The old document' : 'The old message'}
                 </span>
               </div>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                Hover to trace mapping
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                Point at a part to see where it goes
               </span>
             </div>
 
@@ -428,7 +318,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{
                           fontFamily: 'var(--font-mono)',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 800,
                           padding: '2px 6px',
                           borderRadius: '4px',
@@ -437,30 +327,29 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                         }}>
                           {item.seg}
                         </span>
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                        <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                           {item.title}
                         </span>
                       </div>
 
                       <span style={{
-                        fontSize: '10px',
+                        fontSize: '13px',
                         fontFamily: 'var(--font-mono)',
                         fontWeight: 700,
-                        color: borderCol,
-                        textTransform: 'uppercase'
+                        color: borderCol
                       }}>
-                        {isLoss ? '🔴 Loss Risk' : isTransform ? '🟡 Coerced' : '🟢 100% Target'}
+                        {isLoss ? 'Lost' : isTransform ? 'Guessed' : 'Kept'}
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '11.5px', color: 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px' }}>
+                    <div style={{ fontSize: '13px', color: 'var(--ink-secondary)', fontFamily: 'var(--font-sans)', marginTop: '2px' }}>
                       {item.detail}
                     </div>
 
                     {item.raw && (
                       <div style={{
                         marginTop: '4px',
-                        fontSize: '10px',
+                        fontSize: '13px',
                         fontFamily: 'var(--font-mono)',
                         color: 'var(--ink-muted)',
                         background: 'rgba(0,0,0,0.03)',
@@ -520,17 +409,17 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 transition: 'all 0.2s ease',
                 zIndex: 2
               }}
-              title="Trigger Crosswalk Compilation"
+              title="Convert the message"
             >
               {isConverting ? <RefreshCw size={22} className="animate-spin" /> : <Zap size={22} />}
             </button>
 
             <div style={{ textAlign: 'center', zIndex: 2 }}>
-              <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#0D9488', letterSpacing: '0.04em', display: 'block' }}>
-                TRANSMUTE
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#0D9488', display: 'block' }}>
+                Convert
               </span>
-              <span style={{ fontSize: '9px', color: 'var(--ink-muted)' }}>
-                {fidelityText} Fidelity
+              <span style={{ fontSize: '13px', color: 'var(--ink-muted)' }}>
+                {fidelityText} kept
               </span>
             </div>
           </div>
@@ -549,8 +438,8 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Sparkles size={16} color="#059669" />
-                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                  Target FHIR R4 Resources Generated ({convertedResult?.bundle?.total ?? 0})
+                <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  New FHIR records ({convertedResult?.bundle?.total ?? 0})
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -563,7 +452,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                     borderRadius: '6px',
                     padding: '4px 10px',
                     color: '#FFF',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 600,
                     cursor: convertedResult ? 'pointer' : 'not-allowed',
                     display: 'flex',
@@ -572,7 +461,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                   }}
                 >
                   <UploadCloud size={13} />
-                  <span>{ingestState === 'ingesting' ? 'Ingesting...' : ingestState === 'done' ? 'Ingested to Cohort' : 'Ingest to Session'}</span>
+                  <span>{ingestState === 'ingesting' ? 'Adding' : ingestState === 'done' ? 'Added' : 'Add to HealthGraph'}</span>
                 </button>
               </div>
             </div>
@@ -593,20 +482,20 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                   const giv = res.name?.[0]?.given?.join(' ') || '';
                   bodyDetails = (
                     <div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)' }}>{giv} {fam}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>{giv} {fam}</div>
+                      <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '2px' }}>
                         DOB: {res.birthDate} • Gender: {res.gender} • Identifier: {res.identifier?.[0]?.value || res.id}
                       </div>
                     </div>
                   );
                 } else if (res.resourceType === 'Encounter') {
-                  iconColor = '#6366F1';
+                  iconColor = '#0F766E';
                   bodyDetails = (
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                         {res.class?.display || res.class?.code || 'Class not recorded'}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '2px' }}>
                         Status: {res.status} • Subject: {res.subject?.reference}
                       </div>
                     </div>
@@ -615,29 +504,29 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                   iconColor = '#EF4444';
                   bodyDetails = (
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                         {res.code?.text || res.code?.coding?.[0]?.display || 'No display text'}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '2px' }}>
                         Code: {res.code?.coding?.[0]?.code} • ClinicalStatus: {res.clinicalStatus?.coding?.[0]?.code || 'not recorded'}
                       </div>
                     </div>
                   );
                 } else if (res.resourceType === 'Observation') {
-                  iconColor = '#3B82F6';
+                  iconColor = '#0F766E';
                   const val = res.valueQuantity?.value;
                   const unit = res.valueQuantity?.unit;
                   bodyDetails = (
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                        <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink-primary)' }}>
                           {res.code?.text || res.code?.coding?.[0]?.display || 'No display text'}
                         </span>
-                        <span style={{ fontSize: '14px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#0284C7' }}>
+                        <span style={{ fontSize: '15px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#0F766E' }}>
                           {val} {unit}
                         </span>
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '2px' }}>
                         LOINC: {res.code?.coding?.[0]?.code} • Status: {res.status}
                       </div>
                     </div>
@@ -671,7 +560,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '12px',
+                        fontSize: '14px',
                         fontWeight: 800
                       }}>
                         {res.resourceType[0]}
@@ -689,7 +578,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                         background: '#FFF',
                         border: '1px solid var(--border-medium)',
                         color: 'var(--ink-primary)',
-                        fontSize: '11px',
+                        fontSize: '13px',
                         fontWeight: 600,
                         cursor: 'pointer',
                         display: 'flex',
@@ -715,7 +604,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(360px, 1fr) 60px minmax(360px, 1fr)', gap: '16px', alignItems: 'stretch', marginBottom: '24px' }}>
           {/* Left Pane: Raw Legacy Monospace */}
           <div style={{
-            background: '#0F172A',
+            background: '#0B2A30',
             borderRadius: '12px',
             border: '1px solid rgba(255,255,255,0.1)',
             display: 'flex',
@@ -724,17 +613,17 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
             boxShadow: '0 8px 30px rgba(0,0,0,0.25)'
           }}>
             <div style={{
-              background: '#1E293B',
+              background: '#1B454C',
               padding: '10px 16px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               borderBottom: '1px solid rgba(255,255,255,0.08)'
             }}>
-              <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#38BDF8' }}>
-                {format === 'ccda' ? 'SOURCE: C-CDA XML' : 'SOURCE: HL7 v2.5.1 PIPE-DELIMITED'}
+              <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#5EEAD4' }}>
+                {format === 'ccda' ? 'Old format: C-CDA XML' : 'Old format: HL7 v2.5.1'}
               </span>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>
                 {rawInput.split('\n').length} lines
               </span>
             </div>
@@ -752,7 +641,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 padding: '16px',
                 color: '#E2E8F0',
                 fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
+                fontSize: '14px',
                 lineHeight: '1.6',
                 resize: 'none'
               }}
@@ -780,14 +669,14 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
             >
               {isConverting ? <RefreshCw size={18} className="animate-spin" /> : <ArrowRight size={18} />}
             </button>
-            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', fontWeight: 700 }}>
-              PARSE
+            <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)', fontWeight: 700 }}>
+              Convert
             </span>
           </div>
 
           {/* Right Pane: Raw FHIR JSON */}
           <div style={{
-            background: '#0F172A',
+            background: '#0B2A30',
             borderRadius: '12px',
             border: '1px solid rgba(255,255,255,0.1)',
             display: 'flex',
@@ -796,15 +685,15 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
             boxShadow: '0 8px 30px rgba(0,0,0,0.25)'
           }}>
             <div style={{
-              background: '#1E293B',
+              background: '#1B454C',
               padding: '10px 16px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               borderBottom: '1px solid rgba(255,255,255,0.08)'
             }}>
-              <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#34D399' }}>
-                TARGET: FHIR R4 JSON BUNDLE
+              <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#34D399' }}>
+                New format: FHIR R4 JSON
               </span>
               <button
                 onClick={handleCopy}
@@ -814,7 +703,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                   borderRadius: '4px',
                   padding: '3px 8px',
                   color: '#CBD5E1',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -832,7 +721,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
               padding: '16px',
               overflowY: 'auto',
               fontFamily: 'var(--font-mono)',
-              fontSize: '12px',
+              fontSize: '14px',
               lineHeight: '1.6',
               color: '#A7F3D0'
             }}>
@@ -874,15 +763,15 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
               <span style={{ fontSize: '18px', fontWeight: 800, color: fidelityScore >= 85 ? '#059669' : '#D97706', fontFamily: 'var(--font-mono)' }}>
                 {fidelityText}
               </span>
-              <span style={{ fontSize: '9px', fontWeight: 700, color: 'var(--ink-muted)' }}>FIDELITY</span>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink-muted)' }}>score</span>
             </div>
 
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
-                Semantic Loss & Crosswalk Verification Audit
+                What was kept, guessed or lost
               </h3>
-              <p style={{ fontSize: '13px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
-                Audits ontological mapping completeness, date normalization, and alerts teams to dropped vendor Z-segments.
+              <p style={{ fontSize: '15px', color: 'var(--ink-secondary)', margin: '2px 0 0 0' }}>
+                One line for each part of the message, including anything dropped.
               </p>
             </div>
           </div>
@@ -897,12 +786,12 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 border: filterAudit === 'all' ? '1px solid #0F172A' : '1px solid var(--border-medium)',
                 background: filterAudit === 'all' ? '#0F172A' : '#FFF',
                 color: filterAudit === 'all' ? '#FFF' : 'var(--ink-primary)',
-                fontSize: '11px',
+                fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              All Signals ({filteredAuditList.length})
+              All ({(audit?.mappedCount ?? 0) + (audit?.inferredCount ?? 0) + (audit?.lostCount ?? 0)})
             </button>
             <button
               onClick={() => setFilterAudit('mapped')}
@@ -912,12 +801,12 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 border: filterAudit === 'mapped' ? '1px solid #10B981' : '1px solid rgba(16, 185, 129, 0.3)',
                 background: filterAudit === 'mapped' ? '#10B981' : 'rgba(16, 185, 129, 0.08)',
                 color: filterAudit === 'mapped' ? '#FFF' : '#059669',
-                fontSize: '11px',
+                fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              Clean ({audit?.mappedCount ?? 0})
+              Kept ({audit?.mappedCount ?? 0})
             </button>
             <button
               onClick={() => setFilterAudit('inferred')}
@@ -927,12 +816,12 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 border: filterAudit === 'inferred' ? '1px solid #F59E0B' : '1px solid rgba(245, 158, 11, 0.3)',
                 background: filterAudit === 'inferred' ? '#F59E0B' : 'rgba(245, 158, 11, 0.08)',
                 color: filterAudit === 'inferred' ? '#FFF' : '#D97706',
-                fontSize: '11px',
+                fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              Inferred ({audit?.inferredCount ?? 0})
+              Guessed ({audit?.inferredCount ?? 0})
             </button>
             <button
               onClick={() => setFilterAudit('lost')}
@@ -942,12 +831,12 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
                 border: filterAudit === 'lost' ? '1px solid #EF4444' : '1px solid rgba(239, 68, 68, 0.3)',
                 background: filterAudit === 'lost' ? '#EF4444' : 'rgba(239, 68, 68, 0.08)',
                 color: filterAudit === 'lost' ? '#FFF' : '#DC2626',
-                fontSize: '11px',
+                fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              Loss Alerts ({audit?.lostCount ?? 0})
+              Lost ({audit?.lostCount ?? 0})
             </button>
           </div>
         </div>
@@ -975,14 +864,14 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: statusColor }} />
-                  <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-primary)' }}>
                     {item.field}
                   </span>
-                  <span style={{ fontSize: '12px', color: 'var(--ink-secondary)' }}>
+                  <span style={{ fontSize: '14px', color: 'var(--ink-secondary)' }}>
                     → {item.fhirTarget}
                   </span>
                 </div>
-                <span style={{ fontSize: '11.5px', color: statusColor, fontWeight: 500, fontStyle: 'italic' }}>
+                <span style={{ fontSize: '13px', color: statusColor, fontWeight: 500, fontStyle: 'italic' }}>
                   {item.notes}
                 </span>
               </div>
@@ -990,6 +879,7 @@ export default function RosettaStone({ onSelectResource, onImportSuccess }) {
           })}
         </div>
       </motion.div>
-    </div>
+      </div>
+    </>
   );
 }

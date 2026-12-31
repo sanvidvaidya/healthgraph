@@ -455,7 +455,7 @@ export default function CommandPalette({
           padding: '14px 18px',
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)'
         }}>
-          <Search size={18} color="#2DD4BF" />
+          <Search size={18} color="#5EEAD4" />
           <input
             ref={inputRef}
             type="text"
@@ -472,7 +472,7 @@ export default function CommandPalette({
               border: 'none',
               outline: 'none',
               fontFamily: 'var(--font-sans)',
-              fontSize: '14.5px',
+              fontSize: '15px',
               color: '#FFFFFF'
             }}
           />
@@ -484,7 +484,7 @@ export default function CommandPalette({
               borderRadius: '4px',
               padding: '2px 6px',
               color: '#94A3B8',
-              fontSize: '11px',
+              fontSize: '13px',
               fontFamily: 'var(--font-mono)',
               cursor: 'pointer'
             }}
@@ -503,7 +503,7 @@ export default function CommandPalette({
           }}
         >
           {filtered.length === 0 ? (
-            <div style={{ padding: '32px', textAlign: 'center', color: '#94A3B8', fontSize: '13px' }}>
+            <div style={{ padding: '32px', textAlign: 'center', color: '#94A3B8', fontSize: '15px' }}>
               No matches found for "{query}".
             </div>
           ) : (
@@ -537,15 +537,15 @@ export default function CommandPalette({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: isSelected ? '#2DD4BF' : '#94A3B8'
+                      color: isSelected ? '#5EEAD4' : '#94A3B8'
                     }}>
                       <Icon size={14} />
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '13.5px', fontWeight: 500, color: isSelected ? '#FFFFFF' : '#E2E8F0' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 500, color: isSelected ? '#FFFFFF' : '#E2E8F0' }}>
                         {item.title}
                       </div>
-                      <div style={{ fontSize: '11px', color: isSelected ? '#99F6E4' : '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: '13px', color: isSelected ? '#99F6E4' : '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {item.subtitle}
                       </div>
                     </div>
@@ -554,8 +554,8 @@ export default function CommandPalette({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     <span style={{ 
                       fontFamily: 'var(--font-mono)', 
-                      fontSize: '9.5px', 
-                      color: isSelected ? '#2DD4BF' : '#64748B',
+                      fontSize: '13px', 
+                      color: isSelected ? '#5EEAD4' : '#64748B',
                       background: 'rgba(255, 255, 255, 0.04)',
                       padding: '2px 6px',
                       borderRadius: '3px'
@@ -563,7 +563,7 @@ export default function CommandPalette({
                       {item.category}
                     </span>
                     {isSelected && (
-                      <CornerDownLeft size={13} color="#2DD4BF" />
+                      <CornerDownLeft size={13} color="#5EEAD4" />
                     )}
                   </div>
                 </div>
@@ -580,7 +580,7 @@ export default function CommandPalette({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          fontSize: '11px',
+          fontSize: '13px',
           color: '#64748B',
           fontFamily: 'var(--font-mono)'
         }}>

@@ -72,9 +72,9 @@ export default function EngineStatus({ home }) {
   return (
     <>
       <div role="status" style={bar}>
-        <Cpu size={14} aria-hidden style={{ color: home ? '#2DD4BF' : 'var(--spruce)', flexShrink: 0 }} />
+        <Cpu size={14} aria-hidden style={{ color: home ? '#5EEAD4' : 'var(--spruce)', flexShrink: 0 }} />
         <span style={text}>Running in your browser. Every answer is worked out from {info.manifest?.cohort?.patients} made-up patients.</span>
-        <button type="button" onClick={() => setProofOpen(true)} title={`Source ${digest}`} style={linkBtn(home ? '#2DD4BF' : 'var(--spruce)')}>
+        <button type="button" onClick={() => setProofOpen(true)} title={`Source ${digest}`} style={linkBtn(home ? '#5EEAD4' : 'var(--spruce)')}>
           <ShieldCheck size={13} aria-hidden /> Check the code
         </button>
       </div>

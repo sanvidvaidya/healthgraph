@@ -37,7 +37,7 @@ export default function EditedRecordBanner() {
         background: 'var(--amber-light)',
         color: 'var(--ink-primary)',
         borderBottom: '1px solid var(--border-hairline)',
-        fontSize: '12.5px',
+        fontSize: '14px',
       }}
     >
       <FlaskConical size={14} style={{ color: 'var(--amber)', flexShrink: 0 }} aria-hidden />
@@ -58,7 +58,7 @@ export default function EditedRecordBanner() {
           border: '1px solid var(--border-hairline)',
           background: 'var(--surface-base)',
           color: 'var(--ink-primary)',
-          fontSize: '12px',
+          fontSize: '14px',
           fontWeight: 600,
           cursor: busy ? 'default' : 'pointer',
         }}

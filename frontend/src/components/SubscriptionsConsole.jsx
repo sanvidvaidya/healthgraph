@@ -18,6 +18,7 @@ import {
   Check,
   Copy
 } from 'lucide-react';
+import PageTop, { More, Raw, words } from './PageTop';
 import { api } from '../api';
 
 export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01', setCurrentTab }) {
@@ -33,28 +34,28 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
   const simulationEvents = [
     {
       id: 'renal_drop',
-      name: 'Critical eGFR Decline (24 mL/min)',
+      name: 'Kidney function drops to 24',
       desc: 'Posts a new eGFR Observation of 24 mL/min/1.73m². The renal guard subscription should match and flag active Metformin.',
       defaultPatient: 'PAT-VANCE-01',
       severity: 'CRITICAL'
     },
     {
       id: 'glycemic_spike',
-      name: 'HbA1c Spike (9.2%)',
+      name: 'Blood sugar rises to 9.2%',
       desc: 'Posts a new HbA1c Observation of 9.2%. The glycemic trajectory subscription should match.',
       defaultPatient: 'PAT-VANCE-01',
       severity: 'WARNING'
     },
     {
       id: 'metformin_order',
-      name: 'New Metformin Order',
+      name: 'New metformin order',
       desc: 'Posts a new active Metformin MedicationRequest. The pharmacotherapy safety gate re-checks it against the latest labs.',
       defaultPatient: 'PAT-VANCE-01',
       severity: 'WARNING'
     },
     {
       id: 'unresolved_provider_order',
-      name: 'Order From an Unknown Prescriber',
+      name: 'Order from an unknown doctor',
       desc: 'Posts a MedicationRequest whose requester (Practitioner/PRAC-GHOST-99) does not exist in the record.',
       defaultPatient: 'PAT-ANOMALY-05',
       severity: 'AUDIT_RISK'
@@ -107,92 +108,11 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
   };
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 28px', color: 'var(--ink-primary)' }}>
-      {/* Protocol Header */}
-      <div style={{ 
-        display: 'flex', 
-        alignItems: 'flex-start', 
-        justifyContent: 'space-between', 
-        marginBottom: '24px', 
-        paddingBottom: '20px', 
-        borderBottom: '1px solid var(--border-hairline)' 
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              background: 'var(--azure-light)',
-              color: 'var(--azure)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 600
-            }}>
-              <Radio size={12} />
-              HL7 FHIR R4 Subscription & REST Hooks
-            </span>
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              background: 'var(--mint-light)',
-              color: 'var(--emerald)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 600
-            }}>
-              <ShieldCheck size={12} />
-              HMAC-SHA256 Signature Guard
-            </span>
-          </div>
-          <h1 style={{ 
-            fontFamily: 'var(--font-sans)', 
-            fontSize: '24px', 
-            fontWeight: 700, 
-            letterSpacing: '-0.03em', 
-            margin: 0 
-          }}>
-            Real-Time FHIR Subscriptions & REST Hooks Console
-          </h1>
-          <p style={{ 
-            margin: '6px 0 0', 
-            fontSize: '13.5px', 
-            color: 'var(--ink-secondary)', 
-            maxWidth: '820px',
-            lineHeight: 1.5 
-          }}>
-            Autonomous event surveillance engine evaluating point-of-care clinical mutations (biomarker shifts, orders, diagnoses). Automatically generates authenticated REST-hook webhooks and re-computes clinical contraindication graphs with zero polling latency.
-          </p>
-        </div>
-
-        {/* Status Telemetry Badge */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          background: 'var(--surface-white)',
-          padding: '8px 16px',
-          borderRadius: '6px',
-          border: '1px solid var(--border-hairline)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--emerald)' }} className="pulse" />
-            <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--emerald)' }}>
-              Engine Live
-            </span>
-          </div>
-          <span style={{ color: 'var(--border-hairline)' }}>|</span>
-          <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-sans)', color: 'var(--ink-secondary)' }}>
-            {subscriptions.length} Subscriptions Active
-          </span>
-        </div>
-      </div>
-
+    <>
+      <PageTop tab="subscriptions" lead="Send a made-up event, such as a bad kidney result, and see which alerts it sets off. Nothing leaves this page.">
+        <p className="page-note">{subscriptions.length} alert rules are listening.</p>
+      </PageTop>
+      <div className="rec-wrap page-body">
       {/* Main Grid: Subscriptions Registry & Point-of-Care Simulator */}
       <div style={{ display: 'grid', gridTemplateColumns: '400px 1fr', gap: '24px', marginBottom: '24px' }}>
         {/* Left Column: Registered Subscriptions */}
@@ -206,20 +126,18 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <h3 style={{ 
-                fontSize: '13px', 
+                fontSize: '15px', 
                 fontFamily: 'var(--font-mono)', 
                 fontWeight: 600, 
                 color: 'var(--ink-muted)', 
-                margin: 0,
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em'
+                margin: 0
               }}>
-                Registered FHIR Subscriptions
+                Rules that are listening
               </h3>
               <button 
                 onClick={loadSubscriptionsAndAudit}
                 style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
-                title="Refresh Subscriptions"
+                title="Refresh"
               >
                 <RefreshCw size={13} color="var(--ink-muted)" />
               </button>
@@ -241,7 +159,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ 
-                      fontSize: '12px', 
+                      fontSize: '14px', 
                       fontFamily: 'var(--font-mono)', 
                       fontWeight: 600, 
                       color: 'var(--spruce)' 
@@ -249,20 +167,19 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                       {sub.id}
                     </span>
                     <span style={{
-                      fontSize: '9.5px',
+                      fontSize: '13px',
                       fontFamily: 'var(--font-mono)',
                       padding: '2px 6px',
                       borderRadius: '3px',
                       background: sub.status === 'active' ? 'var(--mint-light)' : 'var(--amber-light)',
                       color: sub.status === 'active' ? 'var(--emerald)' : 'var(--amber)',
-                      fontWeight: 700,
-                      textTransform: 'uppercase'
+                      fontWeight: 700
                     }}>
-                      {sub.status}
+                      {words(sub.status)}
                     </span>
                   </div>
 
-                  <span style={{ fontSize: '11.5px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+                  <span style={{ fontSize: '13px', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
                     {sub.reason}
                   </span>
 
@@ -272,7 +189,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                     borderRadius: '3px',
                     background: 'rgba(0,0,0,0.03)',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: '10px',
+                    fontSize: '13px',
                     color: 'var(--ink-muted)',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
@@ -294,15 +211,13 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
             boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
           }}>
             <h3 style={{ 
-              fontSize: '13px', 
+              fontSize: '15px', 
               fontFamily: 'var(--font-mono)', 
               fontWeight: 600, 
               color: 'var(--ink-muted)', 
-              margin: '0 0 12px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em'
+              margin: '0 0 12px'
             }}>
-              Simulate Clinical Event Mutation
+              Send an event
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
@@ -328,11 +243,11 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: '2px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: isSelected ? 'var(--azure)' : 'var(--ink-primary)' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: isSelected ? 'var(--azure)' : 'var(--ink-primary)' }}>
                         {ev.name}
                       </span>
                       <span style={{
-                        fontSize: '9px',
+                        fontSize: '13px',
                         fontFamily: 'var(--font-mono)',
                         padding: '1px 5px',
                         borderRadius: '3px',
@@ -340,10 +255,10 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                         color: ev.severity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)',
                         fontWeight: 700
                       }}>
-                        {ev.severity}
+                        {words(ev.severity)}
                       </span>
                     </div>
-                    <span style={{ fontSize: '11px', color: 'var(--ink-muted)', lineHeight: 1.3 }}>
+                    <span style={{ fontSize: '13px', color: 'var(--ink-muted)', lineHeight: 1.3 }}>
                       {ev.desc}
                     </span>
                   </button>
@@ -352,8 +267,8 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>Target Subject:</span>
-              <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--spruce)' }}>
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>Patient:</span>
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--spruce)' }}>
                 {targetPatient}
               </span>
             </div>
@@ -372,7 +287,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 background: 'var(--spruce)',
                 color: '#FFF',
                 border: 'none',
-                fontSize: '12.5px',
+                fontSize: '14px',
                 fontFamily: 'var(--font-sans)',
                 fontWeight: 600,
                 cursor: isSimulating ? 'not-allowed' : 'pointer',
@@ -380,7 +295,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
               }}
             >
               {isSimulating ? <RefreshCw size={13} className="spin" /> : <Send size={13} />}
-              <span>Dispatch Point-of-Care Event</span>
+              <span>Send this event</span>
             </button>
           </div>
         </div>
@@ -402,18 +317,18 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Activity size={16} color="var(--emerald)" />
-                  <span style={{ fontSize: '13.5px', fontWeight: 700 }}>
+                  <span style={{ fontSize: '15px', fontWeight: 700 }}>
                     {lastSimulation.matchedSubscriptions?.length
                       ? `Matched ${lastSimulation.matchedSubscriptions.length} subscription${lastSimulation.matchedSubscriptions.length === 1 ? '' : 's'}: ${lastSimulation.matchedSubscriptions.join(', ')}`
                       : 'No subscription matched this resource'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                  <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                     {lastSimulation.resourceId} · {lastSimulation.auditId}
                   </span>
                   <span style={{ 
-                    fontSize: '10px', 
+                    fontSize: '13px', 
                     fontFamily: 'var(--font-mono)', 
                     padding: '2px 6px', 
                     borderRadius: '3px',
@@ -421,12 +336,12 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                     color: 'var(--emerald)',
                     fontWeight: 700 
                   }}>
-                    HMAC-SHA256 signed
+                    Signed (HMAC-SHA256)
                   </span>
                 </div>
               </div>
 
-              <p style={{ margin: '0 0 12px', fontSize: '11.5px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+              <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>
                 The engine re-ran its clinical rules on the patient's record with the new resource added. Delivery is simulated: the
                 payload is built and signed, but no network request leaves this page.
               </p>
@@ -446,13 +361,13 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
                       <AlertTriangle size={14} color={crit ? 'var(--crimson)' : info ? 'var(--ink-muted)' : 'var(--amber)'} style={{ marginTop: '2px', flexShrink: 0 }} />
                       <div>
-                        <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: crit ? 'var(--crimson)' : info ? 'var(--ink-muted)' : 'var(--amber)', display: 'block', marginBottom: '2px' }}>
-                          {alert.severity} · {alert.title}
+                        <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: crit ? 'var(--crimson)' : info ? 'var(--ink-muted)' : 'var(--amber)', display: 'block', marginBottom: '2px' }}>
+                          {words(alert.severity)}: {alert.title}
                         </span>
-                        <span style={{ fontSize: '12.5px', color: 'var(--ink-primary)', lineHeight: 1.4, display: 'block' }}>
+                        <span style={{ fontSize: '14px', color: 'var(--ink-primary)', lineHeight: 1.4, display: 'block' }}>
                           {alert.summary}
                         </span>
-                        <span style={{ fontSize: '11px', color: 'var(--ink-muted)', display: 'block', marginTop: '3px' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--ink-muted)', display: 'block', marginTop: '3px' }}>
                           Source: {alert.guideline}
                         </span>
                       </div>
@@ -467,7 +382,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                 {(lastSimulation.dispatches || []).map((d) => (
                 <div key={d.subscriptionId} style={{ background: 'var(--canvas-bg)', padding: '10px 12px', borderRadius: '4px', border: '1px solid var(--border-hairline)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                    <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
                       {d.subscriptionId} → {d.endpoint} ({d.status.replace('_', ' ')}, not actually sent)
                     </span>
                     <button 
@@ -477,53 +392,17 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
                       {copiedKey === 'hmac' ? <Check size={11} color="var(--emerald)" /> : <Copy size={11} color="var(--ink-muted)" />}
                     </button>
                   </div>
-                  <code style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>
+                  <code style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--spruce)' }}>
                     {d.signature}
                   </code>
                 </div>
                 ))}
               </div>
 
-              {/* JSON Payload Viewer */}
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                    Raw engine response
-                  </span>
-                  <button
-                    onClick={() => copyToClipboard(lastSimulation, 'payload')}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      cursor: 'pointer',
-                      fontSize: '11px',
-                      color: 'var(--ink-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    {copiedKey === 'payload' ? <Check size={11} color="var(--emerald)" /> : <Copy size={11} />}
-                    <span>{copiedKey === 'payload' ? 'Copied' : 'Copy Payload'}</span>
-                  </button>
-                </div>
-                <pre style={{
-                  margin: 0,
-                  padding: '10px 12px',
-                  borderRadius: '6px',
-                  background: 'var(--surface-dark)',
-                  color: 'var(--mint)',
-                  fontSize: '11px',
-                  fontFamily: 'var(--font-mono)',
-                  maxHeight: '180px',
-                  overflowY: 'auto'
-                }}>
-                  {JSON.stringify(lastSimulation, null, 2)}
-                </pre>
-              </div>
+              <Raw title="The engine's full answer" data={lastSimulation} />
             </motion.div>
           ) : simError ? (
-            <div role="alert" style={{ background: 'var(--crimson-light)', borderRadius: '8px', border: '1px solid rgba(225, 29, 72, 0.25)', padding: '16px 20px', fontSize: '12.5px', color: 'var(--ink-primary)' }}>
+            <div role="alert" style={{ background: 'var(--crimson-light)', borderRadius: '8px', border: '1px solid rgba(225, 29, 72, 0.25)', padding: '16px 20px', fontSize: '14px', color: 'var(--ink-primary)' }}>
               <strong style={{ color: 'var(--crimson)' }}>The engine returned an error.</strong> {simError}
             </div>
           ) : (
@@ -540,11 +419,11 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
               gap: '10px'
             }}>
               <BellRing size={28} color="var(--ink-faint)" />
-              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                No Point-of-Care Event Dispatched Yet
+              <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                No event sent yet
               </div>
-              <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-muted)', maxWidth: '380px' }}>
-                Select an event scenario on the left and click "Dispatch Point-of-Care Event" to see which subscriptions match, what alerts the engine raises and the signed payload it would deliver.
+              <p style={{ margin: 0, fontSize: '14px', color: 'var(--ink-muted)', maxWidth: '380px' }}>
+                Pick an event and press "Send this event" to see which rules match and what alerts they raise.
               </p>
             </div>
           )}
@@ -560,31 +439,31 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Clock size={15} color="var(--ink-muted)" />
-                <span style={{ fontSize: '13px', fontWeight: 600 }}>
-                  Subscription Delivery & Audit Ledger
+                <span style={{ fontSize: '15px', fontWeight: 600 }}>
+                  Events sent so far
                 </span>
               </div>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
-                In-memory, resets on reload
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+                Clears when you reload
               </span>
             </div>
 
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', textAlign: 'left' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-hairline)', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '10.5px' }}>
-                    <th style={{ padding: '6px 8px' }}>Timestamp</th>
-                    <th style={{ padding: '6px 8px' }}>Resource</th>
-                    <th style={{ padding: '6px 8px' }}>Subject</th>
-                    <th style={{ padding: '6px 8px' }}>Matched</th>
+                  <tr style={{ borderBottom: '1px solid var(--border-hairline)', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)', fontSize: '13px' }}>
+                    <th style={{ padding: '6px 8px' }}>Time</th>
+                    <th style={{ padding: '6px 8px' }}>Record</th>
+                    <th style={{ padding: '6px 8px' }}>Patient</th>
+                    <th style={{ padding: '6px 8px' }}>Rules</th>
                     <th style={{ padding: '6px 8px' }}>Alerts</th>
-                    <th style={{ padding: '6px 8px' }}>Delivery</th>
+                    <th style={{ padding: '6px 8px' }}>Sent</th>
                   </tr>
                 </thead>
                 <tbody>
                   {auditLog.map((log, idx) => (
                     <tr key={idx} style={{ borderBottom: '1px solid var(--border-hairline)', fontFamily: 'var(--font-mono)' }}>
-                      <td style={{ padding: '8px', color: 'var(--ink-muted)', fontSize: '10.5px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '8px', color: 'var(--ink-muted)', fontSize: '13px', whiteSpace: 'nowrap' }}>
                         {new Date(log.timestamp).toLocaleTimeString()}
                       </td>
                       <td style={{ padding: '8px', fontWeight: 600, color: 'var(--ink-primary)' }}>
@@ -613,6 +492,7 @@ export default function SubscriptionsConsole({ selectedPatientId = 'PAT-VANCE-01
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
